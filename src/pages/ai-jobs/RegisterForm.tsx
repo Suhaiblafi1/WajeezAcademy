@@ -49,7 +49,8 @@ export default function RegisterForm() {
   const [email, setEmail] = useState('')
   const [country, setCountry] = useState('JO')
   const [phone, setPhone] = useState('')
-  const [section, setSection] = useState<AiJobsSectionKey | ''>('')
+  /* شعبةٌ واحدة (٢٩ نوفمبر ٢٠٢٦) — مختارةٌ سلفا، فلا يُسأل عمّا لا خيارَ فيه */
+  const [section, setSection] = useState<AiJobsSectionKey | ''>(AI_JOBS.sections.length === 1 ? AI_JOBS.sections[0].key : '')
   const hp = useHoneypot()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [sending, setSending] = useState(false)
@@ -198,8 +199,20 @@ export default function RegisterForm() {
         {errors.phone && <p id="aij-phone-err" className="aij-err">{errors.phone}</p>}
       </div>
 
+      {AI_JOBS.sections.length === 1 ? (
+        <div className="aij-field">
+          <span className="aij-label">موعد الدورة <em>— بتوقيت عمّان</em></span>
+          <div className="aij-session">
+            <b>{AI_JOBS.dateLabel}</b>
+            <span>{AI_JOBS.sections[0].title} · {AI_JOBS.sections[0].timeLabel}</span>
+            <span>مباشر على Zoom</span>
+            <SeatPill sectionKey={AI_JOBS.sections[0].key} />
+          </div>
+          <p className="aij-small aij-hint">لا تستطيع الحضور؟ احجز، ويصلك تسجيل الدورة على بريدك بعدها.</p>
+        </div>
+      ) : (
       <fieldset className="aij-field" style={{ border: 0, padding: 0, margin: '18px 0 0' }}>
-        <legend className="aij-label">الشعبة <em>— السبت 5 ديسمبر، بتوقيت عمّان</em></legend>
+        <legend className="aij-label">الشعبة <em>— {AI_JOBS.dateLabel}، بتوقيت عمّان</em></legend>
         <div className="aij-choices">
           {AI_JOBS.sections.map((s, i) => (
             <label key={s.key} className={`aij-choice${section === s.key ? ' on' : ''}`}>
@@ -212,8 +225,9 @@ export default function RegisterForm() {
           ))}
         </div>
         {errors.section && <p className="aij-err">{errors.section}</p>}
-        <p className="aij-small" style={{ marginTop: 8 }}>لا تستطيع الحضور؟ اختر أي شعبة، ويصلك تسجيل الدورة على بريدك بعدها.</p>
+        <p className="aij-small aij-hint">لا تستطيع الحضور؟ اختر أي شعبة، ويصلك تسجيل الدورة على بريدك بعدها.</p>
       </fieldset>
+      )}
 
       <label className={`aij-pair${withFriend ? ' on' : ''}`}>
         <input type="checkbox" checked={withFriend} onChange={(e) => setWithFriend(e.target.checked)} />

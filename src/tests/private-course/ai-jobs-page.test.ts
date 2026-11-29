@@ -18,6 +18,8 @@ import { PUBLIC_PAGES } from '@/application/site/public-pages'
 import { markedTexts } from '../helpers/marked-text'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+/** الشيفرةُ بلا تعليقاتها — فلا يمرّ حارسٌ بكلمةٍ في تعليق */
+const codeOf = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
 
 describe('① الرقم بمفتاح الدولة', () => {
   it('صفر البداية والمسافات تسقط، والمحفوظ بالمفتاح', () => {
@@ -56,14 +58,14 @@ describe('② معاينة الرابط', () => {
   it('عنوان الدورة وصورة منشورها — بلا ذيل اسم الأكاديمية', () => {
     expect(html).toContain(`<title>${AI_JOBS_SEO.title}</title>`)
     expect(html).toContain(`<meta property="og:title" content="${AI_JOBS_SEO.title}" />`)
-    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v2.jpg" />')
+    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v3.jpg" />')
     expect(html).not.toMatch(/<title>[^<]*أكاديمية وجيز/)
     expect(html).toContain('<link rel="canonical" href="https://www.wajeezacademy.com/ai-jobs" />')
   })
 
   it('والصورتان في المستودع', () => {
     const files = readdirSync(join(process.cwd(), 'public/campaigns/ai-jobs'))
-    expect(files.sort()).toEqual(['og-v2.jpg', 'suhaib.jpg'])
+    expect(files.sort()).toEqual(['og-v3.jpg', 'suhaib.jpg'])
   })
 
   it('وليست في صفحات الأكاديمية العامة ولا خريطة موقعها', () => {
@@ -96,9 +98,21 @@ describe('④ المساحة الخاصة خارج شريط الإدارة', () 
     expect(all).not.toContain('/private')
   })
 
-  it('والشعبتان بتوقيت عمّان (+3): 11 صباحا و6 مساء', () => {
-    expect(AI_JOBS.sections.map((s) => new Date(s.startsAt).getUTCHours() + 3)).toEqual([11, 18])
-    expect(AI_JOBS.sections.map((s) => new Date(s.endsAt).getUTCHours() + 3)).toEqual([15, 22])
+  it('والشعبة بتوقيت عمّان (+3): 11 صباحا إلى 3 عصرا', () => {
+    expect(AI_JOBS.sections.map((s) => new Date(s.startsAt).getUTCHours() + 3)).toEqual([11])
+    expect(AI_JOBS.sections.map((s) => new Date(s.endsAt).getUTCHours() + 3)).toEqual([15])
+  })
+
+  it('⚠️ الجمعة 25 ديسمبر، شعبة واحدة صباحية (٢٩ نوفمبر ٢٠٢٦)', () => {
+    /* «change the date to be 25th of Dec» و«شعبة واحدة صباحية فقط» */
+    expect(AI_JOBS.sections.map((s) => s.key)).toEqual(['morning'])
+    const start = new Date(AI_JOBS.sections[0].startsAt)
+    expect(start.toISOString().slice(0, 10)).toBe('2026-12-25')
+    expect(start.getUTCDay(), 'ليس يوم جمعة').toBe(5)
+    expect(AI_JOBS.dateLabel).toBe('الجمعة 25 ديسمبر 2026')
+    const form = read('src/pages/ai-jobs/RegisterForm.tsx')
+    expect(form, 'سؤال عن شعبة لا خيار فيها').toMatch(/AI_JOBS\.sections\.length === 1 \? \(\s*<div className="aij-field">\s*<span className="aij-label">موعد الدورة/)
+    expect(codeOf(read('src/pages/ai-jobs/AiJobs.tsx')), 'وعد بشعبتين').not.toMatch(/شعبتين/)
   })
 })
 
@@ -107,22 +121,19 @@ describe('⑤ المقاعد المتبقية بدل عداد الوقت', () =>
   /* الساعةُ بتوقيت عمّان (+3): اليومُ يتبدّل عند منتصف ليلها لا ليل غرينتش */
   const at = (iso: string) => Date.parse(iso)
 
-  it('يوم القرار: 24 للصباحية و26 للمسائية', () => {
+  it('يوم القرار: 24 للصباحية', () => {
     expect(seatsLeft('morning', at('2026-11-19T10:00:00+03:00'))).toBe(24)
-    expect(seatsLeft('evening', at('2026-11-19T23:59:00+03:00'))).toBe(26)
   })
 
   it('⚠️ وتنقص مقعدين عند منتصف ليل عمّان — لا ليل غرينتش', () => {
     /* 22:30 بتوقيت غرينتش يوم ١٩ = 01:30 بتوقيت عمّان يوم ٢٠ */
     expect(seatsLeft('morning', at('2026-11-19T22:30:00Z'))).toBe(22)
-    expect(seatsLeft('evening', at('2026-11-20T12:00:00+03:00'))).toBe(24)
+    expect(seatsLeft('morning', at('2026-11-20T12:00:00+03:00'))).toBe(22)
   })
 
   it('⚠️ ولا تبلغ الصفر والتسجيل مفتوح — تقف عند مقعدين', () => {
     expect(seatsLeft('morning', at('2026-11-30T12:00:00+03:00'))).toBe(2)
-    expect(seatsLeft('evening', at('2026-11-30T12:00:00+03:00'))).toBe(4)
-    expect(seatsLeft('morning', at('2026-12-05T09:00:00+03:00'))).toBe(2)
-    expect(seatsLeft('evening', at('2026-12-05T09:00:00+03:00'))).toBe(2)
+    expect(seatsLeft('morning', at('2026-12-25T09:00:00+03:00'))).toBe(2)
   })
 
   it('والعدد بصيغته', () => {
@@ -353,7 +364,7 @@ describe('⑩ شخصان بسعر، والتسجيل، وكعكتا البكسل
   it('⚠️ «٨» التسجيل لمن لا يستطيع الحضور — في الأسئلة وتحت الشعب', () => {
     const rec = FAQS.find((f) => f.q.includes('تسجيل'))
     expect(rec?.a).toMatch(/يصلك تسجيل الدورة/)
-    expect(form).toMatch(/لا تستطيع الحضور؟ اختر أي شعبة، ويصلك تسجيل الدورة/)
+    expect(form).toMatch(/لا تستطيع الحضور؟ احجز، ويصلك تسجيل الدورة/)
   })
 
   it('⚠️ «٤» كعكتا البكسل مع التسجيل — و_fbc تبنى من fbclid إن غابت', async () => {

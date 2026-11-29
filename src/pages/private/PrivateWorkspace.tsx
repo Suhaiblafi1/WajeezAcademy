@@ -68,6 +68,8 @@ interface Registration {
   mailSentAt: string | null
   mailError: string | null
   zoomMissing: boolean
+  /** وصله بريدٌ بموعدٍ غيرِ الحاليّ (٢٩ نوفمبر ٢٠٢٦) */
+  dateMissing: boolean
 }
 
 interface Overview {
@@ -900,6 +902,27 @@ export default function PrivateWorkspace() {
   }
 
   /* الإرسالُ لمن ينقصه الرابط — واحدا واحدا، فيُرى التقدّمُ ولا يطول نداءٌ واحدٌ حتى ينقطع */
+  /* تغيّر موعدُ الدورة بعد أن وصل بعضَ المؤكَّدين بريدُهم — يعاد لهم بريدُ التأكيد بالموعد الجديد ودعوةُ تقويمٍ تتحرّك (٢٩ نوفمبر ٢٠٢٦) */
+  async function sendNewDate() {
+    const targets = regs.filter((r) => r.dateMissing)
+    setBulk('date')
+    let ok = 0
+    const failed: string[] = []
+    for (const r of targets) {
+      try {
+        const out = await apiPost<{ registration: Registration; mail: MailResult }>(`/api/v1/private/registrations/${r.id}/send`)
+        patchReg(out.registration)
+        if (out.mail?.ok) ok += 1
+        else failed.push(r.fullName)
+      } catch {
+        failed.push(r.fullName)
+      }
+    }
+    setBulk(null)
+    if (failed.length) toastError(`وصل ${fmtNum(ok)} ولم يصل ${fmtNum(failed.length)}: ${failed.join('، ')}`)
+    else toast(`أرسلنا الموعد الجديد إلى ${fmtNum(ok)}`)
+  }
+
   async function sendMissing(sectionKey: string) {
     const targets = regs.filter((r) => r.sectionKey === sectionKey && r.zoomMissing)
     setBulk(sectionKey)
@@ -1013,6 +1036,18 @@ export default function PrivateWorkspace() {
             </div>
           )}
         </Panel>
+
+        {regs.some((r) => r.dateMissing) && (
+          <Inset tone="warn" className="flex flex-wrap items-center gap-3 p-4 text-read">
+            <span className="min-w-0 flex-1">
+              <b>تغيّر موعد الدورة إلى {AI_JOBS.dateLabel}.</b>{' '}
+              وصل {fmtNum(regs.filter((r) => r.dateMissing).length)} من المؤكدين بريد بالموعد القديم. الإرسال يعيد لهم بريد التأكيد بالموعد الجديد، ويحدّث الموعد في تقويمهم.
+            </span>
+            <Button tone="confirm" size="sm" icon={Send} loading={bulk === 'date'} disabled={bulk !== null} onClick={() => void sendNewDate()}>
+              أرسل لهم الموعد الجديد
+            </Button>
+          </Inset>
+        )}
 
         <Panel as="section" className="p-5" aria-labelledby="pv-settings">
           <h2 id="pv-settings" className="text-base font-black">الإعدادات</h2>
