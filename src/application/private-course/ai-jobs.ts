@@ -11,7 +11,7 @@
 export const PRIVATE_OWNER_EMAIL = 'suhaib@wajeez.co'
 
 export interface PrivateSection {
-  key: 'morning' | 'evening'
+  key: 'morning'
   title: string
   /** الوقتُ كما في المنشور — بتوقيت عمّان */
   timeLabel: string
@@ -27,8 +27,8 @@ export const AI_JOBS = {
   title: 'دورة التقديم على الوظائف بالذكاء الاصطناعي',
   headline: 'اجعل الذكاء الاصطناعي يقدّم على الوظائف عنك',
   trainer: 'صهيب أحمد الخوالدة',
-  /** يوما الدورة في المنشور — السبت ٥ ديسمبر ٢٠٢٦ */
-  dateLabel: 'السبت 5 ديسمبر 2026',
+  /** يومُ الدورة — الجمعة ٢٥ ديسمبر ٢٠٢٦، وكان السبتَ ٥ ديسمبر (قرارُ صاحب المنصّة، ٢٩ نوفمبر ٢٠٢٦: «change the date to be 25th of Dec») */
+  dateLabel: 'الجمعة 25 ديسمبر 2026',
   hours: 4,
   priceUsd: 20,
   priceJod: 14,
@@ -39,9 +39,10 @@ export const AI_JOBS = {
   /** واتساب صاحب الدورة كما في المنشور */
   whatsapp: '+962797708080',
   whatsappLabel: '+962 79 770 8080',
+  /* شعبةٌ واحدةٌ صباحيّة — قرارُ صاحب المنصّة (٢٩ نوفمبر ٢٠٢٦): «شعبة واحدة صباحية فقط». والمسائيّةُ أُلغيت، ومن سجّل فيها
+     نُقل إلى الصباحيّة بترحيل `20261129100000_private_course_one_section` */
   sections: [
-    { key: 'morning', title: 'الشعبة الصباحية', timeLabel: '11 صباحا – 3 عصرا', startsAt: '2026-12-05T08:00:00.000Z', endsAt: '2026-12-05T12:00:00.000Z' },
-    { key: 'evening', title: 'الشعبة المسائية', timeLabel: '6 – 10 مساء', startsAt: '2026-12-05T15:00:00.000Z', endsAt: '2026-12-05T19:00:00.000Z' },
+    { key: 'morning', title: 'الشعبة الصباحية', timeLabel: '11 صباحا – 3 عصرا', startsAt: '2026-12-25T08:00:00.000Z', endsAt: '2026-12-25T12:00:00.000Z' },
   ] as const satisfies readonly PrivateSection[],
   /* ═══ المقاعدُ المتبقّية — بدل عدّاد الوقت (١٩ نوفمبر ٢٠٢٦) ═══
      قرارُ صاحب المنصّة: «اجعله حتى نفاد المقاعد، واستبدلها بعدد المقاعد المتبقّية لكلّ شعبة، وتعتمد بأنّ كلَّ يومٍ
@@ -51,7 +52,7 @@ export const AI_JOBS = {
     from: '2026-11-19',
     perDay: 2,
     floor: 2,
-    start: { morning: 24, evening: 26 },
+    start: { morning: 24 },
   },
 } as const
 

@@ -11,6 +11,8 @@
    ⑩ **البطاقةُ مخفيّةٌ كلّيّا**: «أخفِ الدفعَ بالكارد كلّيّا الآن» — ولو بقي رابطُها. وطريقُها في ⑥ و⑨ يُحرس بمفتاحها مفتوحا. */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type { PrismaClient } from '@prisma/client'
 import ExcelJS from 'exceljs'
@@ -56,7 +58,7 @@ function register(over: Record<string, unknown> = {}, proof: Buffer = PNG) {
       email: `learner-${ip}@test.local`,
       phoneCountry: 'JO',
       phone: '0791234567',
-      sectionKey: 'evening',
+      sectionKey: 'morning',
       proof: { name: 'cliq.png', base64: proof.toString('base64') },
       ...over,
     },
@@ -119,12 +121,18 @@ describe('① التسجيل من الصفحة', () => {
 
   it('تسجيل ثان بالبريد نفسه يحدث الأول ولا يضيف صفا', async () => {
     await register({ email: 'twice@test.local', sectionKey: 'morning' })
-    const again = await register({ email: 'twice@test.local', sectionKey: 'evening' })
+    const again = await register({ email: 'twice@test.local', fullName: 'سارة أحمد يوسف' })
     expect(again.statusCode, again.body).toBe(201)
     expect(again.json().updated).toBe(true)
     const rows = await prisma.privateRegistration.findMany({ where: { email: 'twice@test.local' } })
     expect(rows).toHaveLength(1)
-    expect(rows[0].sectionKey).toBe('evening')
+    expect(rows[0].fullName).toBe('سارة أحمد يوسف')
+  })
+
+  it('⚠️ والشعبة المسائية أُلغيت — لا يُحجز فيها (٢٩ نوفمبر ٢٠٢٦: «شعبة واحدة صباحية فقط»)', async () => {
+    const res = await register({ email: 'evening@test.local', sectionKey: 'evening' })
+    expect(res.statusCode).toBe(400)
+    expect(res.json().error.code).toBe('bad_section')
   })
 
   it('والتسجيل المغلق يرد', async () => {
@@ -163,7 +171,7 @@ describe('② اللوحة لصاحبها وحده', () => {
     expect(res.statusCode, res.body).toBe(200)
     const body = res.json()
     expect(body.registrations.length).toBeGreaterThan(0)
-    expect(body.course.sections.map((s: { key: string }) => s.key)).toEqual(['morning', 'evening'])
+    expect(body.course.sections.map((s: { key: string }) => s.key)).toEqual(['morning'])
   })
 
   it('وصورة الحوالة تفتح له ولا تفتح لغيره', async () => {
@@ -201,12 +209,12 @@ describe('③ بريد التأكيد', () => {
   })
 
   it('يرفض رابطا ليس من Zoom', async () => {
-    const res = await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { evening: { url: 'https://evil.example/j/1' } } })
+    const res = await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { morning: { url: 'https://evil.example/j/1' } } })
     expect(res.statusCode).toBe(400)
   })
 
   it('⚠️ التأكيد يرسل من Gmail صاحبها: رابط Zoom شعبته وروابط Claude Code وملف الدورة — وبلا وجيز', async () => {
-    await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { evening: { url: ZOOM, passcode: '445566' } } })
+    await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { morning: { url: ZOOM, passcode: '445566' } } })
     const r = await prisma.privateRegistration.findFirstOrThrow({ where: { email: 'sara@test.local' } })
     const res = await asOwner('POST', `/api/v1/private/registrations/${r.id}/confirm`, { sendMail: true })
     expect(res.statusCode, res.body).toBe(200)
@@ -221,7 +229,8 @@ describe('③ بريد التأكيد', () => {
     expect(mail.html).toContain(CLAUDE_LINKS.download)
     expect(mail.html).toContain(CLAUDE_LINKS.pricing)
     expect(mail.text).toContain(ZOOM)
-    expect(mail.html).toContain('الشعبة المسائية')
+    expect(mail.html).toContain('الشعبة الصباحية')
+    expect(mail.html).toContain('الجمعة 25 ديسمبر 2026')
 
     /* ملفُّ الدورة مرفقٌ — المنشورُ المضمَّن ما لم يُرفع غيرُه */
     expect(mail.attachments?.map((a) => a.contentType)).toEqual(['application/pdf'])
@@ -233,7 +242,7 @@ describe('③ بريد التأكيد', () => {
     expect(attendees).toHaveLength(1)
     expect(attendees[0]).toContain('mailto:sara@test.local')
     expect(ics).toContain(`mailto:${PRIVATE_SENDER_EMAIL}`)
-    expect(ics).toContain('DTSTART:20261205T150000Z')
+    expect(ics).toContain('DTSTART:20261225T080000Z')
 
     /* ولا اسمَ للأكاديميّة في شيءٍ منها */
     const everything = [mail.subject, mail.html, mail.text, ics, ...(mail.attachments ?? []).map((a) => a.filename)].join('\n')
@@ -247,7 +256,7 @@ describe('③ بريد التأكيد', () => {
 
   it('تغيير رابط Zoom يظهر من لم يصله الرابط الجديد — والإرسال من جديد يصلحه', async () => {
     const NEW = 'https://us06web.zoom.us/j/89999999999'
-    await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { evening: { url: NEW } } })
+    await asOwner('PATCH', `/api/v1/private/courses/${AI_JOBS_SLUG}`, { zoom: { morning: { url: NEW } } })
     const before = (await asOwner('GET', `/api/v1/private/courses/${AI_JOBS_SLUG}`)).json()
     const sara = before.registrations.find((x: { email: string }) => x.email === 'sara@test.local')
     expect(sara.zoomMissing).toBe(true)
@@ -288,17 +297,17 @@ describe('④ التحميل', () => {
     expect(res.statusCode).toBe(200)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(res.rawPayload as never)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['الكل', 'الشعبة الصباحية', 'الشعبة المسائية'])
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['الكل', 'الشعبة الصباحية'])
     const all = wb.getWorksheet('الكل')!
     const names = all.getColumn(2).values.filter(Boolean)
     expect(names).toContain('sara@test.local')
   })
 
   it('وشعبة وحدها بمؤكديها', async () => {
-    const res = await asOwner('GET', `/api/v1/private/courses/${AI_JOBS_SLUG}/export.xlsx?section=evening&status=confirmed`)
+    const res = await asOwner('GET', `/api/v1/private/courses/${AI_JOBS_SLUG}/export.xlsx?section=morning&status=confirmed`)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(res.rawPayload as never)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['الشعبة المسائية'])
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['الشعبة الصباحية'])
     const emails = wb.worksheets[0].getColumn(2).values.filter((v) => typeof v === 'string' && v.includes('@'))
     expect(emails.sort()).toEqual(['sara@test.local', 'twice@test.local'])
   })
@@ -368,12 +377,12 @@ describe('⑤ الحجز أولا والدفع بعد', () => {
 
   it('وحجز ثان بالبريد نفسه يبقي رابطه وحوالته ومصدره الأول', async () => {
     const before = await prisma.privateRegistration.findFirstOrThrow({ where: { email: 'layla@test.local' } })
-    const res = await reserve('layla@test.local', { sectionKey: 'evening' })
+    const res = await reserve('layla@test.local', { sectionKey: 'morning' })
     expect(res.json().payToken).toBe(before.payToken)
     const after = await prisma.privateRegistration.findUniqueOrThrow({ where: { id: before.id } })
     expect(after.proofKey).toBe(before.proofKey)
     expect(after.source).toBe('Instagram · story · bf1')
-    expect(after.sectionKey).toBe('evening')
+    expect(after.sectionKey).toBe('morning')
   })
 
   it('واللوحة ترى من لم يدفع ورابطه ومصدره، وExcel فيه الحوالة والمصدر', async () => {
@@ -591,8 +600,8 @@ describe('⑧ تذكير من لم يدفع', () => {
     expect(out.summaryAr).toBe('خارج ساعات الإرسال')
     expect(mailsTo(night.email)).toHaveLength(0)
 
-    const late = await reserved(new Date('2026-12-03T09:00:00.000Z'))
-    await runPrivateCourseReminders(prisma, new Date('2026-12-05T09:00:00.000Z'))
+    const late = await reserved(new Date('2026-12-23T09:00:00.000Z'))
+    await runPrivateCourseReminders(prisma, new Date('2026-12-25T09:00:00.000Z'))
     expect(mailsTo(late.email), 'تذكير بعد بدء الشعبة').toHaveLength(0)
   })
 
@@ -680,7 +689,7 @@ describe('⑨ Stripe يؤكد دفع البطاقة', () => {
   })
   const pending = (email: string, data: Record<string, unknown> = {}) => prisma.privateRegistration.create({
     data: {
-      courseSlug: AI_JOBS_SLUG, sectionKey: 'evening', fullName: 'مازن خليل', email, phone: '+966501234567', phoneCountry: 'SA',
+      courseSlug: AI_JOBS_SLUG, sectionKey: 'morning', fullName: 'مازن خليل', email, phone: '+966501234567', phoneCountry: 'SA',
       payToken: `stripe-${email}`.replace(/[^A-Za-z0-9_-]/g, '-').padEnd(24, 'x'), ...data,
     },
   })
@@ -842,7 +851,7 @@ describe('⑪ من خارج الأردن في التذكير', () => {
   it('⚠️ رقم خارج الأردن يصله سطر واتساب برقم مرجعه — ورقم أردني لا', async () => {
     const make = (email: string, phone: string, phoneCountry: string) => prisma.privateRegistration.create({
       data: {
-        courseSlug: AI_JOBS_SLUG, sectionKey: 'evening', fullName: 'نور سالم', email, phone, phoneCountry,
+        courseSlug: AI_JOBS_SLUG, sectionKey: 'morning', fullName: 'نور سالم', email, phone, phoneCountry,
         payToken: `abroad-${email}`.replace(/[^A-Za-z0-9_-]/g, '-').padEnd(24, 'x'), createdAt: new Date('2026-11-26T05:00:00.000Z'),
       },
     })
@@ -908,9 +917,11 @@ describe('⑫ شخصان بسعر', () => {
   it('⚠️ تأكيد أحدهما يؤكد الاثنين ويصل كلا بريده — والرفض والإعادة ونقل الشعبة لهما معا', async () => {
     const lead = await row('pair-lead@test.local')
     const friend = await row('pair-friend@test.local')
-    const moved = await asOwner('PATCH', `/api/v1/private/registrations/${friend.id}`, { sectionKey: 'evening' })
+    /* شعبةٌ واحدةٌ اليوم — فيُنقلان معا من شعبةٍ قديمةٍ (كالمسائيّة قبل إلغائها) إلى الصباحيّة */
+    await prisma.privateRegistration.updateMany({ where: { id: { in: [lead.id, friend.id] } }, data: { sectionKey: 'evening' } })
+    const moved = await asOwner('PATCH', `/api/v1/private/registrations/${friend.id}`, { sectionKey: 'morning' })
     expect(moved.statusCode, moved.body).toBe(200)
-    expect((await row('pair-lead@test.local')).sectionKey).toBe('evening')
+    expect((await row('pair-lead@test.local')).sectionKey).toBe('morning')
     expect((await asOwner('POST', `/api/v1/private/registrations/${friend.id}/reject`)).json().partners[0].status).toBe('rejected')
     expect((await row('pair-lead@test.local')).status).toBe('rejected')
     await asOwner('POST', `/api/v1/private/registrations/${lead.id}/reopen`)
@@ -966,22 +977,22 @@ describe('⑫ شخصان بسعر', () => {
    «نفّذ ٨»: بعد الدورة يلصق رابطَ تسجيل الشعبة، ويصل مؤكَّديها بريدٌ به — مرّةً لكلّ رابط. */
 describe('⑬ تسجيل الدورة', () => {
   const COURSE = `/api/v1/private/courses/${AI_JOBS_SLUG}`
-  const REC = 'https://drive.google.com/file/d/rec-evening/view'
+  const REC = 'https://drive.google.com/file/d/rec-morning/view'
 
   it('⚠️ رابط التسجيل https وحده — ويحفظ لشعبته', async () => {
-    expect((await asOwner('PATCH', COURSE, { recordings: { evening: 'http://insecure.example/rec' } })).statusCode).toBe(400)
-    expect((await asOwner('PATCH', COURSE, { recordings: { nope: REC } })).statusCode).toBe(400)
-    const res = await asOwner('PATCH', COURSE, { recordings: { evening: REC } })
-    expect(res.statusCode, res.body).toBe(200)
-    expect(res.json().course.sections.find((x: { key: string }) => x.key === 'evening').recording).toBe(REC)
     expect((await asOwner('POST', `${COURSE}/sections/morning/recording/send`)).statusCode, 'إرسال بلا رابط').toBe(400)
+    expect((await asOwner('PATCH', COURSE, { recordings: { morning: 'http://insecure.example/rec' } })).statusCode).toBe(400)
+    expect((await asOwner('PATCH', COURSE, { recordings: { nope: REC } })).statusCode).toBe(400)
+    const res = await asOwner('PATCH', COURSE, { recordings: { morning: REC } })
+    expect(res.statusCode, res.body).toBe(200)
+    expect(res.json().course.sections.find((x: { key: string }) => x.key === 'morning').recording).toBe(REC)
   })
 
   it('⚠️ يصل المؤكدين في الشعبة وحدهم مرة لكل رابط — وتغيير الرابط يعيده', async () => {
-    const confirmed = await prisma.privateRegistration.findMany({ where: { courseSlug: AI_JOBS_SLUG, sectionKey: 'evening', status: 'confirmed' } })
+    const confirmed = await prisma.privateRegistration.findMany({ where: { courseSlug: AI_JOBS_SLUG, sectionKey: 'morning', status: 'confirmed' } })
     expect(confirmed.length).toBeGreaterThan(0)
     const before = sent.length
-    const res = await asOwner('POST', `${COURSE}/sections/evening/recording/send`)
+    const res = await asOwner('POST', `${COURSE}/sections/morning/recording/send`)
     expect(res.statusCode, res.body).toBe(200)
     expect(res.json()).toMatchObject({ sent: confirmed.length, failed: 0 })
     const mails = sent.slice(before).map((x) => x.mail)
@@ -990,13 +1001,13 @@ describe('⑬ تسجيل الدورة', () => {
     expect(mails[0].html).toContain(REC)
     expect(mails[0].html, 'اسم الأكاديمية في بريد خاص').not.toMatch(/وجيز|wajeez/i)
 
-    const again = await asOwner('POST', `${COURSE}/sections/evening/recording/send`)
+    const again = await asOwner('POST', `${COURSE}/sections/morning/recording/send`)
     expect(again.json().sent, 'وصلهم مرتين').toBe(0)
 
-    await asOwner('PATCH', COURSE, { recordings: { evening: `${REC}?v=2` } })
+    await asOwner('PATCH', COURSE, { recordings: { morning: `${REC}?v=2` } })
     const o = (await asOwner('GET', COURSE)).json()
     expect(o.registrations.filter((r: { recordingMissing: boolean }) => r.recordingMissing)).toHaveLength(confirmed.length)
-    expect((await asOwner('POST', `${COURSE}/sections/evening/recording/send`)).json().sent).toBe(confirmed.length)
+    expect((await asOwner('POST', `${COURSE}/sections/morning/recording/send`)).json().sent).toBe(confirmed.length)
   })
 
   it('وبريد التأكيد يقول إن التسجيل يصل بعد الدورة', async () => {
@@ -1119,5 +1130,57 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
     expect((await asOwner('POST', `/api/v1/private/courses/${AI_JOBS_SLUG}/meta/report-pending`)).json().sent).toBe(0)
     const friends = calls.flatMap((c) => c.body.data).filter((e) => e.user_data.em[0] === sha('meta-pair-friend@test.local'))
     expect(friends, 'أبلغ عن الصديق').toHaveLength(0)
+  })
+})
+
+/* ═══ ⑮ الموعدُ الجديد: الجمعة ٢٥ ديسمبر، شعبةٌ واحدةٌ صباحيّة (٢٩ نوفمبر ٢٠٢٦) ═══
+   «change the date to be 25th of Dec» و«شعبة واحدة صباحية فقط». فمن تأكّد ووصله بريدٌ بالموعد القديم يُعرف في اللوحة،
+   ويصله بإرسالٍ واحدٍ بريدُ «موعد جديد» ودعوةُ تقويمٍ تتحرّك — ومن سجّل في المسائيّة نُقل بالترحيل إلى الصباحيّة. */
+describe('⑮ الموعد الجديد وشعبة واحدة', () => {
+  const OVERVIEW = `/api/v1/private/courses/${AI_JOBS_SLUG}`
+  const make = (email: string, data: Record<string, unknown> = {}) => prisma.privateRegistration.create({
+    data: {
+      courseSlug: AI_JOBS_SLUG, sectionKey: 'morning', fullName: 'رامي عيسى', email, phone: '+962791230000', phoneCountry: 'JO',
+      payToken: `newdate-${email}`.replace(/[^A-Za-z0-9_-]/g, '-').padEnd(24, 'x'), ...data,
+    },
+  })
+
+  it('⚠️ من وصله بريد بالموعد القديم يظهر في اللوحة — ويصله «موعد جديد» بتقويم يتحرك، مرة واحدة', async () => {
+    const r = await make('old-date@test.local', { status: 'confirmed', confirmedAt: new Date('2026-11-25T10:00:00.000Z'), mailSentAt: new Date('2026-11-25T10:00:00.000Z') })
+    const view = async () => (await asOwner('GET', OVERVIEW)).json().registrations.find((x: { email: string }) => x.email === 'old-date@test.local')
+    expect((await view()).dateMissing).toBe(true)
+
+    const before = sent.length
+    const res = await asOwner('POST', `/api/v1/private/registrations/${r.id}/send`)
+    expect(res.statusCode, res.body).toBe(200)
+    const mail = sent.slice(before).find((x) => x.mail.to === 'old-date@test.local')!.mail
+    expect(mail.subject).toBe('موعد جديد للدورة — الجمعة 25 ديسمبر 2026')
+    expect(mail.html).toContain('تغيّر موعد الدورة')
+    expect(mail.text).toContain('تغيّر موعد الدورة')
+    expect(mail.ics).toContain('DTSTART:20261225T080000Z')
+    expect(mail.ics, 'موعد ثان في تقويمه بدل تحريك الأول').toContain(`UID:ai-jobs-${r.id}@private-course`)
+    expect((await view()).dateMissing).toBe(false)
+    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })).mailCourseStart?.toISOString()).toBe('2026-12-25T08:00:00.000Z')
+
+    await asOwner('POST', `/api/v1/private/registrations/${r.id}/send`)
+    const again = sent.filter((x) => x.mail.to === 'old-date@test.local').map((x) => x.mail)
+    expect(again[again.length - 1].subject, 'قيل «موعد جديد» لمن وصله الموعد الجديد').toContain('تم تأكيد تسجيلك')
+  })
+
+  it('⚠️ وأول تأكيد ليس «موعدا جديدا»', async () => {
+    const r = await make('first-date@test.local')
+    const before = sent.length
+    await asOwner('POST', `/api/v1/private/registrations/${r.id}/confirm`, { sendMail: true })
+    const mail = sent.slice(before).find((x) => x.mail.to === 'first-date@test.local')!.mail
+    expect(mail.subject).toContain('تم تأكيد تسجيلك')
+    expect(mail.html).not.toContain('تغيّر موعد الدورة')
+  })
+
+  it('⚠️ والترحيل ينقل من سجل في المسائية إلى الصباحية', async () => {
+    const r = await make('was-evening@test.local', { sectionKey: 'evening' })
+    const sql = readFileSync(join(process.cwd(), 'prisma/migrations/20261129100000_private_course_one_section/migration.sql'), 'utf8')
+    const update = sql.split('\n').find((l) => l.startsWith('UPDATE "PrivateRegistration"'))!
+    await prisma.$executeRawUnsafe(update)
+    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })).sectionKey).toBe('morning')
   })
 })

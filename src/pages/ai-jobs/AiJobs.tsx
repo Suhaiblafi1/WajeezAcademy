@@ -110,6 +110,8 @@ function CopyAlias() {
 
 export default function AiJobs() {
   const [barHidden, setBarHidden] = useState(false)
+  /* الافتتاحُ أمام العين — فزرُّ واتساب لا يغطّي عنوانَه وحقائقَه في الهاتف (٢٩ نوفمبر ٢٠٢٦) */
+  const [heroInView, setHeroInView] = useState(true)
   /* خيارُ البطاقة يُذكر حين يضبط صاحبُ الدورة رابطَه — لا وعدَ بزرٍّ لا يوجد */
   const card = useCourseState()?.card ?? false
 
@@ -148,6 +150,14 @@ export default function AiJobs() {
     if (!target || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([e]) => setBarHidden(e.isIntersecting), { threshold: 0.05 })
     io.observe(target)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const hero = document.querySelector('.aij-hero')
+    if (!hero || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setHeroInView(e.isIntersecting), { threshold: 0.35 })
+    io.observe(hero)
     return () => io.disconnect()
   }, [])
 
@@ -195,8 +205,8 @@ export default function AiJobs() {
 
             <div className="aij-box aij-card">
               <div className="aij-ribbon">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
-                نظرا لنجاح الدورات السابقة… فتحنا شعبتين إضافيتين
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                شعبة واحدة صباحية · {AI_JOBS.sections[0].timeLabel} بتوقيت عمّان
               </div>
               <div className="aij-card-body">
                 <div className="aij-photo">
@@ -253,7 +263,6 @@ export default function AiJobs() {
         <div className="aij-wrap aij-about">
           <div className="aij-photo"><img src={PHOTO} alt="" width={260} height={260} loading="lazy" /></div>
           <div>
-            <p className="aij-kicker">من أنا؟</p>
             <h2 id="aij-me" className="aij-about-name">{AI_JOBS.trainer}</h2>
             <p className="aij-about-lines">مستشار للمنظمات الدولية<br />مؤسس أكاديمية وجيز<br />مؤسس موقع «بكلمة» لفن الخطابة والإلقاء<br />14 سنة في البرامج والشراكات</p>
             <div className="aij-timeline">
@@ -376,18 +385,27 @@ export default function AiJobs() {
           <h2 id="aij-det" className="aij-h2">تفاصيل <span className="aij-mk">الدورة</span></h2>
           <div className="aij-details">
             <div className="aij-box aij-detail"><small>التاريخ</small><b>{AI_JOBS.dateLabel}</b></div>
-            <div className="aij-box aij-detail"><small>المدة</small><b>{AI_JOBS.hours} ساعات تطبيق عملي</b></div>
-            <div className="aij-box aij-detail wide">
-              <small>نظرا لنجاح الدورات السابقة فتحنا شعبتين إضافيتين · بتوقيت عمّان</small>
-              <div className="aij-secs">
-                {AI_JOBS.sections.map((s) => (
-                  <div key={s.key}><small>{s.title}</small><b>{s.timeLabel}</b><SeatPill sectionKey={s.key} /></div>
-                ))}
+            {/* شعبةٌ واحدة: سطرٌ كسائر التفاصيل لا صندوقٌ في صندوق */}
+            {AI_JOBS.sections.length === 1 ? (
+              <div className="aij-box aij-detail">
+                <small>الوقت · بتوقيت عمّان</small>
+                <b>{AI_JOBS.sections[0].timeLabel}</b>
+                <SeatPill sectionKey={AI_JOBS.sections[0].key} />
               </div>
-            </div>
+            ) : (
+              <div className="aij-box aij-detail wide">
+                <small>الشعبة · بتوقيت عمّان</small>
+                <div className="aij-secs">
+                  {AI_JOBS.sections.map((s) => (
+                    <div key={s.key}><small>{s.title}</small><b>{s.timeLabel}</b><SeatPill sectionKey={s.key} /></div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="aij-box aij-detail"><small>المدة</small><b>{AI_JOBS.hours} ساعات تطبيق عملي</b></div>
             <div className="aij-box aij-detail"><small>الطريقة</small><b>مباشر على Zoom</b></div>
             <div className="aij-box aij-detail"><small>المستوى</small><b>من الصفر، دون خبرة</b></div>
-            <div className="aij-box aij-detail wide">
+            <div className="aij-box aij-detail">
               <small>رسوم الدورة · المقاعد محدودة</small>
               <b><span dir="ltr">{AI_JOBS.priceUsd}$</span> <span style={{ fontSize: 16, fontWeight: 500 }}>({AI_JOBS.priceJod} دينار فقط)</span></b>
             </div>
@@ -462,7 +480,7 @@ export default function AiJobs() {
       </footer>
 
       {/* ═══ واتساب قبل التسجيل — اقتراحُ «٤» ═══ */}
-      <a className={`aij-wa${barHidden ? ' low' : ''}`} href={whatsappLink(AI_JOBS.whatsapp, 'مرحبا، عندي سؤال قبل التسجيل في دورة التقديم على الوظائف بالذكاء الاصطناعي')}
+      <a className={`aij-wa${barHidden ? ' low' : ''}${heroInView ? ' away' : ''}`} href={whatsappLink(AI_JOBS.whatsapp, 'مرحبا، عندي سؤال قبل التسجيل في دورة التقديم على الوظائف بالذكاء الاصطناعي')}
         target="_blank" rel="noopener noreferrer" aria-label="اسألني على واتساب قبل التسجيل" onClick={() => trackPixel('Contact')}>
         <WaIcon />
         <span>اسألني قبل التسجيل</span>

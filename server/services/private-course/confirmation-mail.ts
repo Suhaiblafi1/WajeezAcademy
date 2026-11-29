@@ -42,6 +42,13 @@ export interface ConfirmationInput {
   /** للتقويم: يرتفع مع كلّ إرسالٍ فيعرف التقويمُ أنّه تحديثٌ لا موعدٌ ثانٍ */
   sentAt: Date
   organizerEmail: string
+  /** وصله قبلها بريدٌ بموعدٍ آخر — فيُقال له إنّ الموعد تغيّر (٢٩ نوفمبر ٢٠٢٦) */
+  rescheduled?: boolean
+}
+
+/** سطرُ الموعد الجديد — في أعلى البريد ونصِّه حين يتغيّر الموعدُ بعد تأكيده */
+export function rescheduleLine(section: PrivateSection): string {
+  return `تغيّر موعد الدورة: أصبحت ${AI_JOBS.dateLabel}، ${section.title} من ${section.timeLabel} بتوقيت عمّان. مقعدك محفوظ، ودعوة التقويم تتحدث مع هذه الرسالة.`
 }
 
 export function esc(s: string): string {
@@ -70,7 +77,8 @@ function step(n: number, title: string, body: string, extra = ''): string {
 /** تسجيلٌ لمن لا يستطيع الحضور — اقتراحُ «٨» بقرار صاحب المنصّة (٢١ نوفمبر ٢٠٢٦) */
 export const RECORDING_LINE = 'لا تستطيع الحضور مباشرة؟ يصلك تسجيل الدورة على بريدك بعدها.'
 
-export function confirmationSubject(): string {
+export function confirmationSubject(rescheduled = false): string {
+  if (rescheduled) return `موعد جديد للدورة — ${AI_JOBS.dateLabel}`
   return `تم تأكيد تسجيلك — ${AI_JOBS.title}`
 }
 
@@ -90,7 +98,7 @@ export function confirmationHtml(i: ConfirmationInput): string {
     `<td style="padding:7px 0;font-family:${FONT};font-size:16px;font-weight:700;color:${C.ink}">${value}</td></tr>`
 
   return `<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(confirmationSubject())}</title></head>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(confirmationSubject(i.rescheduled))}</title></head>
 <body style="margin:0;padding:0;background:${C.ice}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">مقعدك مؤكد — موعدك ورابط Zoom وخطوات التحضير في الداخل</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.ice}" dir="rtl">
@@ -104,6 +112,7 @@ export function confirmationHtml(i: ConfirmationInput): string {
 </td></tr>
 
 <tr><td style="background:#ffffff;border-left:2px solid ${C.ink};border-right:2px solid ${C.ink};padding:28px 28px 8px;text-align:right">
+  ${i.rescheduled ? `<div style="font-family:${FONT};font-size:16px;line-height:1.8;color:${C.ink};background:${C.butter};border:2px solid ${C.ink};border-radius:14px;padding:14px 16px;margin-bottom:18px"><b>موعد جديد.</b> ${esc(rescheduleLine(i.section))}</div>` : ''}
   <div style="font-family:${FONT};font-size:18px;font-weight:700;color:${C.ink}">أهلا ${name}،</div>
   <div style="font-family:${FONT};font-size:16px;line-height:1.9;color:${C.ink2};margin-top:8px">وصل تحويلك وتأكد مقعدك. نلتقي <b style="color:${C.ink}">${esc(AI_JOBS.dateLabel)}</b> مباشرة على Zoom.</div>
 
@@ -155,6 +164,7 @@ ${i.fileName ? `<tr><td style="background:#ffffff;border-left:2px solid ${C.ink}
 
 export function confirmationText(i: ConfirmationInput): string {
   const lines = [
+    ...(i.rescheduled ? [rescheduleLine(i.section), ''] : []),
     `أهلا ${firstName(i.fullName)}،`,
     '',
     `تم تأكيد تسجيلك في ${AI_JOBS.title}.`,

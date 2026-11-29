@@ -5486,6 +5486,8 @@ model PrivateRegistration {
   mailSentAt   DateTime?
   mailZoomUrl  String?
   mailError    String?
+  /// موعدُ الدورة في آخر بريد تأكيدٍ وصله — فإن تغيّر الموعدُ بعده عُرف من يُرسَل له الموعدُ الجديد (٢٩ نوفمبر ٢٠٢٦)
+  mailCourseStart DateTime?
   /// تذكيرُ من حجز ولم يدفع: «تذكير» بعد يوم، و«آخر فرصة» بعد ثلاثة أيام — مرّةً لكلٍّ (`reminders.ts`)
   remindedAt   DateTime?
   lastChanceAt DateTime?

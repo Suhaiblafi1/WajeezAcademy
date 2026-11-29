@@ -473,6 +473,9 @@ function view(r: PrivateRegistration, course: PrivateCourse, partner: Partner = 
     mailError: r.mailError,
     /** مؤكَّدٌ لم يصله رابطُ Zoom الحاليّ لشعبته — بريدٌ قبل ضبط الرابط، أو قبل تغييره */
     zoomMissing: r.status === 'confirmed' && Boolean(zoom) && r.mailZoomUrl !== zoom?.url,
+    /** مؤكَّدٌ وصله بريدٌ بموعدٍ غيرِ الموعد الحاليّ — يُرسَل له الموعدُ الجديد من اللوحة (٢٩ نوفمبر ٢٠٢٦) */
+    dateMissing: r.status === 'confirmed' && Boolean(r.mailSentAt) &&
+      (r.mailCourseStart?.toISOString() ?? null) !== (aiJobsSection(r.sectionKey)?.startsAt ?? null),
     /** سجّلا معا (٢١ نوفمبر ٢٠٢٦): دورُه، واسمُ شريكه، وهل دفع شريكُه عنهما، وما عليه هو */
     pairRole: (r.pairRole as 'lead' | 'friend' | null) ?? null,
     partnerName: partner?.fullName ?? null,
@@ -638,14 +641,16 @@ export async function sendConfirmation(prisma: PrismaClient, id: string) {
   const file = await courseFile(prisma, r.courseSlug)
   const gmail = await getGmailConfig(prisma)
   const sentAt = new Date()
+  /* وصله بريدٌ بموعدٍ غيرِ هذا — فالرسالةُ «موعدٌ جديد» تقول ما تغيّر، والتقويمُ يتحرّك بالمعرّف نفسِه (٢٩ نوفمبر ٢٠٢٦) */
+  const rescheduled = Boolean(r.mailSentAt) && (r.mailCourseStart?.toISOString() ?? null) !== section.startsAt
   const input = {
     registrationId: r.id, fullName: r.fullName, email: r.email, section, zoom,
-    fileName: file?.name ?? null, sentAt, organizerEmail: gmail.user,
+    fileName: file?.name ?? null, sentAt, organizerEmail: gmail.user, rescheduled,
   }
   const result = await sendPrivateMail(prisma, {
     to: r.email,
     toName: r.fullName,
-    subject: confirmationSubject(),
+    subject: confirmationSubject(rescheduled),
     html: confirmationHtml(input),
     text: confirmationText(input),
     attachments: file ? [{ filename: file.name, content: file.content, contentType: file.mime }] : [],
@@ -654,7 +659,7 @@ export async function sendConfirmation(prisma: PrismaClient, id: string) {
   const row = await prisma.privateRegistration.update({
     where: { id },
     data: result.ok
-      ? { mailSentAt: sentAt, mailZoomUrl: zoom?.url ?? null, mailError: null }
+      ? { mailSentAt: sentAt, mailZoomUrl: zoom?.url ?? null, mailCourseStart: new Date(section.startsAt), mailError: null }
       : { mailError: result.error },
   })
   return { mail: result, registration: view(row, r.course) }
