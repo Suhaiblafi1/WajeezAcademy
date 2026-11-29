@@ -2,14 +2,14 @@
 
    قرارُ صاحب المنصّة: «if they haven't paid, remind them next day as reminder, after three days last chance».
    فرسالتان بقالبٍ واحد: الأولى تقول إنّ مقعده محجوزٌ وباقي خطوةٌ واحدة، والثانيةُ إنّها آخرُ رسالةٍ وإنّ المقاعد
-   تنفد — بعددها في شعبته كما تعرضه الصفحة (`seatsLeft`). وكلتاهما تحمل رابطَ الدفع باسمه، وطريقةَ CliQ، والبطاقةَ
+   محدودة — بلا عدد: «Delete the counting» (٢٩ نوفمبر ٢٠٢٦) نزع العدّادَ من الصفحة والرسائل معا. وكلتاهما تحمل رابطَ الدفع باسمه، وطريقةَ CliQ، والبطاقةَ
    إن ضُبط رابطُها. ولا تقول ما لا نفعله: لا «سنلغي حجزك» ولا موعدَ إلغاء.
 
    ومن ضغط «ادفع بالبطاقة» يُقال له إنّه لا يحتاج إلى فعل شيءٍ إن دفع: البطاقةُ لا إيصالَ لها، ونحن نطابق دفعَه.
 
    وكبريد التأكيد: من Gmail صاحب الدورة، بلا شعار وجيز ولا اسمِها. والأسلوبُ ألوانُ منشور الدورة (`confirmation-mail.ts`). */
 
-import { ABROAD_PAY_LINE, AI_JOBS, abroadPayMessage, seatsLabel, type PrivateSection } from '../../../src/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, abroadPayMessage, type PrivateSection } from '../../../src/application/private-course/ai-jobs'
 import { whatsappLink } from '../../../src/application/private-course/phone'
 import { button, C, esc, firstName, FONT } from './confirmation-mail'
 import { PRIVATE_SENDER_NAME } from './mailer'
@@ -26,8 +26,6 @@ export interface ReminderInput {
   card: boolean
   /** ضغط «ادفع بالبطاقة» ولم يصلنا ما يؤكده بعد */
   cardChosen: boolean
-  /** ما بقي من مقاعد شعبته — كما تعرضه الصفحة */
-  seats: number
   /** رقمُه خارجَ الأردن — وCliQ داخلَه وحدَه، فيُدعى إلى واتساب لترتيب الدفع (٢١ نوفمبر ٢٠٢٦) */
   abroad: boolean
   /** رقمُ مرجعه — في رسالة واتساب الجاهزة */
@@ -58,12 +56,15 @@ function intro(i: ReminderInput): string {
     : `حجزت مقعدا في ${i.section.title} يوم ${AI_JOBS.dateLabel}، ولم يصلنا الدفع بعد. مقعدك محجوز لك، وباقي خطوة واحدة لتأكيده.`
 }
 
+/** وسمُ «آخر فرصة» — بلا عدد مقاعد */
+const LIMITED = 'المقاعد محدودة'
+
 const CARD_DONE = 'دفعت بالبطاقة؟ لا تحتاج لفعل شيء — نؤكد مقعدك ونرسل لك رابط Zoom.'
 
 export function reminderHtml(i: ReminderInput): string {
   const last = i.kind === 'last_chance'
   const wa = whatsappLink(AI_JOBS.whatsapp)
-  const preheader = last ? `${seatsLabel(i.seats)} في ${i.section.title}` : `${i.section.title} يوم ${AI_JOBS.dateLabel} — خطوة واحدة باقية`
+  const preheader = last ? `آخر تذكير — ${i.section.title} يوم ${AI_JOBS.dateLabel}` : `${i.section.title} يوم ${AI_JOBS.dateLabel} — خطوة واحدة باقية`
   const p = (html: string, extra = '') =>
     `<div style="font-family:${FONT};font-size:15px;line-height:1.9;color:${C.ink2}${extra}">${html}</div>`
 
@@ -76,7 +77,7 @@ export function reminderHtml(i: ReminderInput): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
 
 <tr><td style="background:${C.ink};border-radius:20px 20px 0 0;padding:30px 28px 26px;text-align:right">
-  <div style="display:inline-block;background:${last ? '#ff6b5a' : C.yellow};color:${last ? '#ffffff' : C.ink};font-family:${FONT};font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px">${last ? esc(seatsLabel(i.seats)) : `دورة عملية مباشرة · ${AI_JOBS.hours} ساعات`}</div>
+  <div style="display:inline-block;background:${last ? '#ff6b5a' : C.yellow};color:${last ? '#ffffff' : C.ink};font-family:${FONT};font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px">${last ? LIMITED : `دورة عملية مباشرة · ${AI_JOBS.hours} ساعات`}</div>
   <div style="font-family:${FONT};font-size:30px;line-height:1.35;font-weight:800;color:#ffffff;margin-top:16px">${last ? 'آخر فرصة لتأكيد مقعدك' : 'مقعدك بانتظارك'}</div>
   <div style="font-family:${FONT};font-size:17px;line-height:1.7;color:#dfe7f5;margin-top:6px">${esc(AI_JOBS.headline)}</div>
 </td></tr>
@@ -116,7 +117,6 @@ export function reminderText(i: ReminderInput): string {
     `أهلا ${firstName(i.fullName)}،`,
     '',
     intro(i),
-    ...(i.kind === 'last_chance' ? [`${seatsLabel(i.seats)} في ${i.section.title}.`] : []),
     '',
     `أكّد مقعدك: حوّل ${i.amountJod} دينار${i.friendName ? ` عنك وعن ${i.friendName}` : ''} عبر CliQ إلى ${AI_JOBS.cliqAlias}، ثم ارفع صورة الحوالة من رابطك:`,
     i.payUrl,

@@ -22,7 +22,7 @@ import { buildApp } from '../../http/app'
 import {
   PRIVATE_SENDER_EMAIL, setPrivateMailSenderForTests, type GmailConfig, type PrivateMail,
 } from '../../services/private-course/mailer'
-import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS, seatsLabel, seatsLeft } from '../../../src/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS } from '../../../src/application/private-course/ai-jobs'
 import { dueReminder, runPrivateCourseReminders } from '../../services/private-course/reminders'
 import { setMetaSenderForTests } from '../../services/private-course/meta-capi'
 import { setCardPaymentsForTests } from '../../services/private-course/registration.service'
@@ -565,14 +565,16 @@ describe('⑧ تذكير من لم يدفع', () => {
     expect(mailsTo(r.email), 'تكرر التذكير').toHaveLength(1)
   })
 
-  it('⚠️ بعد ثلاثة أيام: «آخر فرصة» بمقاعد شعبته — وبعد يوم من التذكير على الأقل', async () => {
+  it('⚠️ بعد ثلاثة أيام: «آخر فرصة» بلا عدد مقاعد — وبعد يوم من التذكير على الأقل', async () => {
     const r = await reserved(at(-2.5 * DAY), { remindedAt: at(-1.4 * DAY) })
     const justReminded = await reserved(at(DAY - 3.2 * DAY), { remindedAt: at(DAY - 2 * HOUR) })
     await runPrivateCourseReminders(prisma, at(DAY))
     const [mail, ...more] = mailsTo(r.email)
     expect(more).toHaveLength(0)
     expect(mail.subject).toBe('آخر فرصة لتأكيد مقعدك')
-    expect(mail.html).toContain(seatsLabel(seatsLeft('morning', at(DAY).getTime())))
+    /* «Delete the counting» (٢٩ نوفمبر ٢٠٢٦): المقاعد محدودة بلا عدد — في الرسالة ونصها */
+    expect(mail.html).toContain('المقاعد محدودة')
+    for (const body of [mail.html, mail.text ?? '']) expect(body).not.toMatch(/متوفر\s*\d|آخر مقعدين|\d+\s*مقاعد/)
     expect(mail.html).toContain(`/ai-jobs/pay/${r.payToken}`)
     expect((await row(r.id)).lastChanceAt).toEqual(at(DAY))
     expect(mailsTo(justReminded.email), 'آخر فرصة بعد التذكير بساعتين').toHaveLength(0)

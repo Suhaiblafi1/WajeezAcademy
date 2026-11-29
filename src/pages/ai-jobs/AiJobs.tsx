@@ -18,7 +18,6 @@ import { BONUS, DOORS, FACTS, FEATURES, GUARANTEE, NOT_FOR, PAINS, RESULTS, SKIL
 import { useCourseState } from './course-state'
 import { loadMetaPixel, trackPixel } from './meta-pixel'
 import RegisterForm from './RegisterForm'
-import { SeatPill, Seats } from './Seats'
 import './ai-jobs.css'
 
 const PHOTO = '/campaigns/ai-jobs/suhaib.jpg'
@@ -171,9 +170,9 @@ export default function AiJobs() {
             {/* السعرُ كما هو بلا «خصم» — قرارُ صاحب المنصّة (٢٣ نوفمبر ٢٠٢٦): «yes remove the discount» */}
             <span className="aij-bf-off"><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> فقط</span>
           </div>
+          {/* بلا عدّاد مقاعد — قرارُ صاحب المنصّة (٢٩ نوفمبر ٢٠٢٦): «Delete the counting» */}
           <div className="aij-bf-mid">
             <span>التسجيل حتى نفاد المقاعد</span>
-            <Seats />
           </div>
           <a href="#register" className="aij-cta">سجّل الآن</a>
         </div>
@@ -390,14 +389,13 @@ export default function AiJobs() {
               <div className="aij-box aij-detail">
                 <small>الوقت · بتوقيت عمّان</small>
                 <b>{AI_JOBS.sections[0].timeLabel}</b>
-                <SeatPill sectionKey={AI_JOBS.sections[0].key} />
               </div>
             ) : (
               <div className="aij-box aij-detail wide">
                 <small>الشعبة · بتوقيت عمّان</small>
                 <div className="aij-secs">
                   {AI_JOBS.sections.map((s) => (
-                    <div key={s.key}><small>{s.title}</small><b>{s.timeLabel}</b><SeatPill sectionKey={s.key} /></div>
+                    <div key={s.key}><small>{s.title}</small><b>{s.timeLabel}</b></div>
                   ))}
                 </div>
               </div>
@@ -425,7 +423,6 @@ export default function AiJobs() {
               <span className="per">فقط<br />= {AI_JOBS.priceJod} دينار</span>
             </div>
             <p className="aij-hand">التسجيل مفتوح حتى نفاد المقاعد</p>
-            <div style={{ marginTop: 14 }}><Seats large /></div>
             <div className="aij-guarantee dark">
               <Shield />
               <div><b>{GUARANTEE.title}</b><span>{GUARANTEE.text}</span></div>
@@ -438,7 +435,7 @@ export default function AiJobs() {
                 <CopyAlias />
               </div>
               <ol className="aij-howto">
-                <li>احجز مقعدك: اسمك ورقمك وشعبتك</li>
+                <li>احجز مقعدك: اسمك ورقمك وبريدك</li>
                 <li><span>حوّل {AI_JOBS.priceJod} دينار عبر CliQ إلى <b dir="ltr">{AI_JOBS.cliqAlias}</b> وارفع صورة الحوالة — الآن أو لاحقا</span></li>
                 <li>نراجع الحوالة ويصلك التأكيد ورابط Zoom على بريدك</li>
               </ol>

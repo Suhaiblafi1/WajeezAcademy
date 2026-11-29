@@ -44,36 +44,11 @@ export const AI_JOBS = {
   sections: [
     { key: 'morning', title: 'الشعبة الصباحية', timeLabel: '11 صباحا – 3 عصرا', startsAt: '2026-12-25T08:00:00.000Z', endsAt: '2026-12-25T12:00:00.000Z' },
   ] as const satisfies readonly PrivateSection[],
-  /* ═══ المقاعدُ المتبقّية — بدل عدّاد الوقت (١٩ نوفمبر ٢٠٢٦) ═══
-     قرارُ صاحب المنصّة: «اجعله حتى نفاد المقاعد، واستبدلها بعدد المقاعد المتبقّية لكلّ شعبة، وتعتمد بأنّ كلَّ يومٍ
-     تقلّ المقاعدُ مقعدين، وابدأ للصباحيّة من ٢٤ والمسائيّة ٢٦». فالعددُ جدولٌ معلَنٌ يبدأ يومَ القرار بتوقيت عمّان،
-     لا عدُّ المسجَّلين. ويقف عند مقعدين ولا يبلغ الصفر: «لا مقاعد» والتسجيلُ مفتوحٌ تناقضٌ يراه الزائر. */
-  seats: {
-    from: '2026-11-19',
-    perDay: 2,
-    floor: 2,
-    start: { morning: 24 },
-  },
 } as const
 
-/** يومُ عمّان (+3 طوال السنة) لتاريخٍ ما — رقمُ اليوم منذ ١٩٧٠ */
-function ammanDay(at: number): number {
-  return Math.floor((at + 3 * 3_600_000) / 86_400_000)
-}
-
-/** المقاعدُ المتبقّية لشعبةٍ في لحظة — تنقص مقعدين كلَّ يومٍ من يوم البدء، ولا تنزل عن الحدّ */
-export function seatsLeft(key: AiJobsSectionKey, at: number = Date.now()): number {
-  const { from, perDay, floor, start } = AI_JOBS.seats
-  const days = Math.max(0, ammanDay(at) - ammanDay(Date.parse(`${from}T00:00:00+03:00`)))
-  return Math.max(floor, start[key] - perDay * days)
-}
-
-/** «متوفر 24 مقعد» — والعددُ بصيغته: «3 مقاعد» و«مقعدان» */
-export function seatsLabel(n: number): string {
-  if (n <= 2) return 'آخر مقعدين'
-  if (n <= 10) return `متوفر ${n} مقاعد`
-  return `متوفر ${n} مقعد`
-}
+/* ═══ لا عدّادَ مقاعد (٢٩ نوفمبر ٢٠٢٦) ═══
+   كان جدولٌ معلَنٌ ينقص مقعدين كلَّ يومٍ حتى «آخر مقعدين» (١٩ نوفمبر ٢٠٢٦)، فيبقى «آخر مقعدين» أسابيعَ قبل الدورة.
+   قرارُ صاحب المنصّة: «Delete the counting» — فلا عددَ في الصفحة ولا في رسائل التذكير، ويبقى «حتى نفاد المقاعد». */
 
 /** عنوانُ الصفحة ووصفُها — في لسان المتصفّح وفي معاينة الرابط (`landing-seo.ts`) */
 export const AI_JOBS_SEO = {
