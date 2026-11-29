@@ -22,7 +22,7 @@ import { buildApp } from '../../http/app'
 import {
   PRIVATE_SENDER_EMAIL, setPrivateMailSenderForTests, type GmailConfig, type PrivateMail,
 } from '../../services/private-course/mailer'
-import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS, seatsLabel, seatsLeft } from '../../../src/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS } from '../../../src/application/private-course/ai-jobs'
 import { dueReminder, runPrivateCourseReminders } from '../../services/private-course/reminders'
 import { setMetaSenderForTests } from '../../services/private-course/meta-capi'
 import { setCardPaymentsForTests } from '../../services/private-course/registration.service'
@@ -230,7 +230,7 @@ describe('③ بريد التأكيد', () => {
     expect(mail.html).toContain(CLAUDE_LINKS.pricing)
     expect(mail.text).toContain(ZOOM)
     expect(mail.html).toContain('الشعبة الصباحية')
-    expect(mail.html).toContain('الجمعة 25 ديسمبر 2026')
+    expect(mail.html).toContain('السبت 26 ديسمبر 2026')
 
     /* ملفُّ الدورة مرفقٌ — المنشورُ المضمَّن ما لم يُرفع غيرُه */
     expect(mail.attachments?.map((a) => a.contentType)).toEqual(['application/pdf'])
@@ -242,7 +242,7 @@ describe('③ بريد التأكيد', () => {
     expect(attendees).toHaveLength(1)
     expect(attendees[0]).toContain('mailto:sara@test.local')
     expect(ics).toContain(`mailto:${PRIVATE_SENDER_EMAIL}`)
-    expect(ics).toContain('DTSTART:20261225T080000Z')
+    expect(ics).toContain('DTSTART:20261226T080000Z')
 
     /* ولا اسمَ للأكاديميّة في شيءٍ منها */
     const everything = [mail.subject, mail.html, mail.text, ics, ...(mail.attachments ?? []).map((a) => a.filename)].join('\n')
@@ -565,14 +565,16 @@ describe('⑧ تذكير من لم يدفع', () => {
     expect(mailsTo(r.email), 'تكرر التذكير').toHaveLength(1)
   })
 
-  it('⚠️ بعد ثلاثة أيام: «آخر فرصة» بمقاعد شعبته — وبعد يوم من التذكير على الأقل', async () => {
+  it('⚠️ بعد ثلاثة أيام: «آخر فرصة» بلا عدد مقاعد — وبعد يوم من التذكير على الأقل', async () => {
     const r = await reserved(at(-2.5 * DAY), { remindedAt: at(-1.4 * DAY) })
     const justReminded = await reserved(at(DAY - 3.2 * DAY), { remindedAt: at(DAY - 2 * HOUR) })
     await runPrivateCourseReminders(prisma, at(DAY))
     const [mail, ...more] = mailsTo(r.email)
     expect(more).toHaveLength(0)
     expect(mail.subject).toBe('آخر فرصة لتأكيد مقعدك')
-    expect(mail.html).toContain(seatsLabel(seatsLeft('morning', at(DAY).getTime())))
+    /* «Delete the counting» (٢٩ نوفمبر ٢٠٢٦): المقاعد محدودة بلا عدد — في الرسالة ونصها */
+    expect(mail.html).toContain('المقاعد محدودة')
+    for (const body of [mail.html, mail.text ?? '']) expect(body).not.toMatch(/متوفر\s*\d|آخر مقعدين|\d+\s*مقاعد/)
     expect(mail.html).toContain(`/ai-jobs/pay/${r.payToken}`)
     expect((await row(r.id)).lastChanceAt).toEqual(at(DAY))
     expect(mailsTo(justReminded.email), 'آخر فرصة بعد التذكير بساعتين').toHaveLength(0)
@@ -600,8 +602,8 @@ describe('⑧ تذكير من لم يدفع', () => {
     expect(out.summaryAr).toBe('خارج ساعات الإرسال')
     expect(mailsTo(night.email)).toHaveLength(0)
 
-    const late = await reserved(new Date('2026-12-23T09:00:00.000Z'))
-    await runPrivateCourseReminders(prisma, new Date('2026-12-25T09:00:00.000Z'))
+    const late = await reserved(new Date('2026-12-24T09:00:00.000Z'))
+    await runPrivateCourseReminders(prisma, new Date('2026-12-26T09:00:00.000Z'))
     expect(mailsTo(late.email), 'تذكير بعد بدء الشعبة').toHaveLength(0)
   })
 
@@ -1133,7 +1135,7 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
   })
 })
 
-/* ═══ ⑮ الموعدُ الجديد: الجمعة ٢٥ ديسمبر، شعبةٌ واحدةٌ صباحيّة (٢٩ نوفمبر ٢٠٢٦) ═══
+/* ═══ ⑮ الموعدُ الجديد: السبت ٢٦ ديسمبر، شعبةٌ واحدةٌ صباحيّة (٢٩ نوفمبر ٢٠٢٦) ═══
    «change the date to be 25th of Dec» و«شعبة واحدة صباحية فقط». فمن تأكّد ووصله بريدٌ بالموعد القديم يُعرف في اللوحة،
    ويصله بإرسالٍ واحدٍ بريدُ «موعد جديد» ودعوةُ تقويمٍ تتحرّك — ومن سجّل في المسائيّة نُقل بالترحيل إلى الصباحيّة. */
 describe('⑮ الموعد الجديد وشعبة واحدة', () => {
@@ -1154,13 +1156,13 @@ describe('⑮ الموعد الجديد وشعبة واحدة', () => {
     const res = await asOwner('POST', `/api/v1/private/registrations/${r.id}/send`)
     expect(res.statusCode, res.body).toBe(200)
     const mail = sent.slice(before).find((x) => x.mail.to === 'old-date@test.local')!.mail
-    expect(mail.subject).toBe('موعد جديد للدورة — الجمعة 25 ديسمبر 2026')
+    expect(mail.subject).toBe('موعد جديد للدورة — السبت 26 ديسمبر 2026')
     expect(mail.html).toContain('تغيّر موعد الدورة')
     expect(mail.text).toContain('تغيّر موعد الدورة')
-    expect(mail.ics).toContain('DTSTART:20261225T080000Z')
+    expect(mail.ics).toContain('DTSTART:20261226T080000Z')
     expect(mail.ics, 'موعد ثان في تقويمه بدل تحريك الأول').toContain(`UID:ai-jobs-${r.id}@private-course`)
     expect((await view()).dateMissing).toBe(false)
-    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })).mailCourseStart?.toISOString()).toBe('2026-12-25T08:00:00.000Z')
+    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })).mailCourseStart?.toISOString()).toBe('2026-12-26T08:00:00.000Z')
 
     await asOwner('POST', `/api/v1/private/registrations/${r.id}/send`)
     const again = sent.filter((x) => x.mail.to === 'old-date@test.local').map((x) => x.mail)

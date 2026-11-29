@@ -12,7 +12,6 @@ import { AI_JOBS, priceJodFor, type AiJobsSectionKey } from '@/application/priva
 import { normalizePhone, whatsappLink } from '@/application/private-course/phone'
 import { storedSource } from '@/application/private-course/source'
 import { useHoneypot } from '@/components/HoneypotField'
-import { SeatPill } from './Seats'
 import PayStep, { type PayInfo } from './PayStep'
 import { useCourseState } from './course-state'
 import { metaCookies, trackPixel } from './meta-pixel'
@@ -170,7 +169,7 @@ export default function RegisterForm() {
   return (
     <form className="aij-box aij-form" onSubmit={submit} noValidate aria-labelledby="aij-form-title">
       <h2 id="aij-form-title">سجّل واحجز مقعدك</h2>
-      <p className="aij-small" style={{ marginTop: 6 }}>اكتب بياناتك واختر شعبتك، وارفع صورة الحوالة إن حوّلت. لم تحوّل بعد؟ احجز الآن وارفعها لاحقا.</p>
+      <p className="aij-small" style={{ marginTop: 6 }}>اكتب بياناتك، وارفع صورة الحوالة إن حوّلت. لم تحوّل بعد؟ احجز الآن وارفعها لاحقا.</p>
 
       <div className="aij-field">
         <label className="aij-label" htmlFor="aij-fullName">الاسم الكامل</label>
@@ -206,7 +205,6 @@ export default function RegisterForm() {
             <b>{AI_JOBS.dateLabel}</b>
             <span>{AI_JOBS.sections[0].title} · {AI_JOBS.sections[0].timeLabel}</span>
             <span>مباشر على Zoom</span>
-            <SeatPill sectionKey={AI_JOBS.sections[0].key} />
           </div>
           <p className="aij-small aij-hint">لا تستطيع الحضور؟ احجز، ويصلك تسجيل الدورة على بريدك بعدها.</p>
         </div>
@@ -220,7 +218,6 @@ export default function RegisterForm() {
                 checked={section === s.key} onChange={() => setSection(s.key)} />
               <b>{s.title}</b>
               <span>{s.timeLabel}</span>
-              <SeatPill sectionKey={s.key} />
             </label>
           ))}
         </div>

@@ -5,12 +5,12 @@
    ③ **النصُّ بلا تشكيل** — قرارُه (١١ أكتوبر ٢٠٢٦)، والمنشورُ الأصليُّ فيه «مبكراً» و«بُعد».
    ④ **ولا تُعرض المساحةُ الخاصّةُ في شريط الإدارة** — رابطُها لصاحبها وحدَه. */
 
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { normalizePhone } from '@/application/private-course/phone'
 import { renderAiJobsPage } from '@/application/private-course/landing-seo'
-import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SEO, abroadPayMessage, priceJodFor, seatsLabel, seatsLeft, shareInviteText } from '@/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SEO, abroadPayMessage, priceJodFor, shareInviteText } from '@/application/private-course/ai-jobs'
 import { ABROAD_FAQ, CARD_FAQ, FAQS, faqsFor } from '@/pages/ai-jobs/content'
 import { readSource } from '@/application/private-course/source'
 import { allSections } from '@/pages/admin/nav-map'
@@ -58,14 +58,14 @@ describe('② معاينة الرابط', () => {
   it('عنوان الدورة وصورة منشورها — بلا ذيل اسم الأكاديمية', () => {
     expect(html).toContain(`<title>${AI_JOBS_SEO.title}</title>`)
     expect(html).toContain(`<meta property="og:title" content="${AI_JOBS_SEO.title}" />`)
-    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v3.jpg" />')
+    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v4.jpg" />')
     expect(html).not.toMatch(/<title>[^<]*أكاديمية وجيز/)
     expect(html).toContain('<link rel="canonical" href="https://www.wajeezacademy.com/ai-jobs" />')
   })
 
   it('والصورتان في المستودع', () => {
     const files = readdirSync(join(process.cwd(), 'public/campaigns/ai-jobs'))
-    expect(files.sort()).toEqual(['og-v3.jpg', 'suhaib.jpg'])
+    expect(files.sort()).toEqual(['og-v4.jpg', 'suhaib.jpg'])
   })
 
   it('وليست في صفحات الأكاديمية العامة ولا خريطة موقعها', () => {
@@ -103,43 +103,33 @@ describe('④ المساحة الخاصة خارج شريط الإدارة', () 
     expect(AI_JOBS.sections.map((s) => new Date(s.endsAt).getUTCHours() + 3)).toEqual([15])
   })
 
-  it('⚠️ الجمعة 25 ديسمبر، شعبة واحدة صباحية (٢٩ نوفمبر ٢٠٢٦)', () => {
-    /* «change the date to be 25th of Dec» و«شعبة واحدة صباحية فقط» */
+  it('⚠️ السبت 26 ديسمبر، شعبة واحدة صباحية (٢٩ نوفمبر ٢٠٢٦)', () => {
+    /* «شعبة واحدة صباحية فقط»، ثم «الشعبة يجب أن تكون ٢٦ يوم السبت بدلا من الجمعة» */
     expect(AI_JOBS.sections.map((s) => s.key)).toEqual(['morning'])
     const start = new Date(AI_JOBS.sections[0].startsAt)
-    expect(start.toISOString().slice(0, 10)).toBe('2026-12-25')
-    expect(start.getUTCDay(), 'ليس يوم جمعة').toBe(5)
-    expect(AI_JOBS.dateLabel).toBe('الجمعة 25 ديسمبر 2026')
+    expect(start.toISOString().slice(0, 10)).toBe('2026-12-26')
+    expect(start.getUTCDay(), 'ليس يوم سبت').toBe(6)
+    expect(AI_JOBS.dateLabel).toBe('السبت 26 ديسمبر 2026')
+    expect(FAQS.map((f) => f.q).join(' '), 'سؤال عن يوم غير يوم الدورة').not.toMatch(/الجمعة|الأحد|الخميس/)
     const form = read('src/pages/ai-jobs/RegisterForm.tsx')
     expect(form, 'سؤال عن شعبة لا خيار فيها').toMatch(/AI_JOBS\.sections\.length === 1 \? \(\s*<div className="aij-field">\s*<span className="aij-label">موعد الدورة/)
     expect(codeOf(read('src/pages/ai-jobs/AiJobs.tsx')), 'وعد بشعبتين').not.toMatch(/شعبتين/)
   })
 })
 
-/* ═══ ⑤ المقاعد المتبقية — «كل يوم تقل المقاعد مقعدين، الصباحية من 24 والمسائية 26» (١٩ نوفمبر ٢٠٢٦) ═══ */
-describe('⑤ المقاعد المتبقية بدل عداد الوقت', () => {
-  /* الساعةُ بتوقيت عمّان (+3): اليومُ يتبدّل عند منتصف ليلها لا ليل غرينتش */
-  const at = (iso: string) => Date.parse(iso)
-
-  it('يوم القرار: 24 للصباحية', () => {
-    expect(seatsLeft('morning', at('2026-11-19T10:00:00+03:00'))).toBe(24)
-  })
-
-  it('⚠️ وتنقص مقعدين عند منتصف ليل عمّان — لا ليل غرينتش', () => {
-    /* 22:30 بتوقيت غرينتش يوم ١٩ = 01:30 بتوقيت عمّان يوم ٢٠ */
-    expect(seatsLeft('morning', at('2026-11-19T22:30:00Z'))).toBe(22)
-    expect(seatsLeft('morning', at('2026-11-20T12:00:00+03:00'))).toBe(22)
-  })
-
-  it('⚠️ ولا تبلغ الصفر والتسجيل مفتوح — تقف عند مقعدين', () => {
-    expect(seatsLeft('morning', at('2026-11-30T12:00:00+03:00'))).toBe(2)
-    expect(seatsLeft('morning', at('2026-12-25T09:00:00+03:00'))).toBe(2)
-  })
-
-  it('والعدد بصيغته', () => {
-    expect(seatsLabel(24)).toBe('متوفر 24 مقعد')
-    expect(seatsLabel(4)).toBe('متوفر 4 مقاعد')
-    expect(seatsLabel(2)).toBe('آخر مقعدين')
+/* ═══ ⑤ لا عدّاد مقاعد — قرارُ صاحب المنصّة (٢٩ نوفمبر ٢٠٢٦): «Delete the counting» ═══
+   كان جدولا معلنا ينقص مقعدين كلَّ يوم حتى «آخر مقعدين» (١٩ نوفمبر ٢٠٢٦)، فيبقى «آخر مقعدين» أسابيعَ قبل الدورة. */
+describe('⑤ لا عداد مقاعد في الصفحة', () => {
+  it('⚠️ لا عدد مقاعد في أي ملف من الصفحة — ولا مكون يعرضه ولا دالة تحسبه', async () => {
+    const mod: Record<string, unknown> = await import('@/application/private-course/ai-jobs')
+    expect(Object.keys(mod), 'دالة تحسب المقاعد').not.toEqual(expect.arrayContaining(['seatsLeft']))
+    expect(Object.keys(mod), 'دالة تصوغ عدد المقاعد').not.toEqual(expect.arrayContaining(['seatsLabel']))
+    expect(Object.keys(AI_JOBS), 'جدول المقاعد').not.toContain('seats')
+    expect(existsSync(join(process.cwd(), 'src/pages/ai-jobs/Seats.tsx')), 'مكون المقاعد').toBe(false)
+    for (const f of readdirSync(join(process.cwd(), 'src/pages/ai-jobs')).filter((n) => n.endsWith('.tsx'))) {
+      const code = codeOf(read(`src/pages/ai-jobs/${f}`))
+      expect(code, f).not.toMatch(/متوفر\s*\{?\s*\d|آخر مقعدين|مقعدان|\d+\s*مقاعد|from '\.\/Seats'/)
+    }
   })
 
   it('ولا عداد وقت باق في الصفحة، والتسجيل «حتى نفاد المقاعد»', () => {

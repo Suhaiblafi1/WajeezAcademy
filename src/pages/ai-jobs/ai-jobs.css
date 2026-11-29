@@ -93,22 +93,8 @@
 .aij-bf-mid { display: none; align-items: center; gap: 12px; font-size: 14px; color: #c9d3e6; }
 .aij-bf .aij-cta { font-size: 15px; padding: 8px 18px; box-shadow: 3px 3px 0 var(--y); background: var(--y); color: var(--night) !important; border-color: var(--y); }
 @media (min-width: 860px) { .aij-bf-mid { display: flex; } }
-/* في الهاتف: المقاعدُ صفٌّ ثانٍ في الشريط — بلا جملة «الخصم حتى…» فالشريطُ يقولها */
-@media (max-width: 859px) {
-  .aij-bf-in { flex-wrap: wrap; row-gap: 6px; }
-  .aij-bf-mid { display: flex; order: 3; width: 100%; justify-content: center; padding-bottom: 2px; }
-  .aij-bf-mid > span:first-child { display: none; }
-  .aij-bf-mid .aij-seats > span { font-size: 12px; padding: 3px 8px; }
-  .aij-bf-mid .aij-seats b { font-size: 13px; }
-}
+/* في الهاتف: صفٌّ واحد — الوسمُ والسعرُ والزرّ. وصفُّ عدّاد المقاعد الثاني أُزيل (٢٩ نوفمبر ٢٠٢٦: «Delete the counting») */
 
-.aij-seats { display: inline-flex; flex-wrap: wrap; gap: 8px; }
-.aij-seats > span { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 210, 63, .45); border-radius: 10px; padding: 4px 10px; font-size: 13px; color: #c9d3e6; white-space: nowrap; }
-.aij-seats b { color: var(--y); font-weight: 600; font-size: 14px; }
-.aij-seats-lg { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.aij-seats-lg > span { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 14px; font-size: 13px; }
-.aij-seats-lg b { font-size: 18px; }
-.aij .aij-seat-pill { display: inline-block; align-self: flex-start; margin-top: 6px; font-size: 12px; font-weight: 600; color: #9a5b00; background: #fff1c7; border-radius: 999px; padding: 2px 10px; }
 
 /* ── الافتتاح ── */
 .aij-top { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; color: var(--ink2); }
@@ -387,8 +373,6 @@
 .aij-session { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; background: #fff; }
 .aij-session b { font-size: 17px; font-weight: 600; }
 .aij-session span { font-size: 15px; color: var(--ink2); line-height: 1.6; }
-.aij-session .aij-seat-pill { margin-top: 6px; }
-.aij-detail > .aij-seat-pill { margin-top: 8px; }
 
 /* ── زرُّ واتساب لا يغطّي الشاشةَ الأولى في الهاتف — يظهر بعد أن يتجاوز الزائرُ الافتتاح ── */
 @media (max-width: 859px) {

@@ -15,7 +15,7 @@
    `JOBS` بعلامة `private`، و`runJob` لا يكتب لها أثرا. وما فعلته يُقرأ في لوحة `/private` على بطاقة كلّ حاجز. */
 
 import type { PrismaClient } from '@prisma/client'
-import { AI_JOBS_SLUG, aiJobsSection, seatsLeft, type AiJobsSectionKey } from '../../../src/application/private-course/ai-jobs'
+import { AI_JOBS_SLUG, aiJobsSection } from '../../../src/application/private-course/ai-jobs'
 import { publicSiteUrl } from '../site-url'
 import { amountJodOf, cardOn, partnerOf } from './registration.service'
 import { privateMailReady, sendPrivateMail } from './mailer'
@@ -115,7 +115,6 @@ export async function runPrivateCourseReminders(prisma: PrismaClient, now = new 
       payUrl: `${publicSiteUrl()}/ai-jobs/pay/${r.payToken}`,
       card: cardOn(r.course),
       cardChosen: cardOn(r.course) && r.payMethod === 'card',
-      seats: seatsLeft(r.sectionKey as AiJobsSectionKey, now.getTime()),
       abroad: r.phoneCountry !== 'JO',
       reference: r.id.slice(0, 8).toUpperCase(),
       amountJod: amountJodOf(r),
