@@ -8,31 +8,31 @@
 
 ## ١. صفحةُ العرض (عربيّ)
 
-**وجيز للمنظّمات: مهاراتٌ لفريقكم ولمن تخدمون، بقياسِ أثرٍ جاهز.**
+**وجيز للمنظّمات: مهاراتُ المستقبل لمن تخدمون — بنتيجةٍ تُقاس.**
 
-**ما نقدّمه**
-1. **مقاعد برعاية:** تموّلون عددا من المقاعد ويصل كلُّ مستفيدٍ بكودٍ خاصّ. تصلكم تقاريرُ الاستعمال.
-2. **شعبةٌ لمجموعتكم:** مدرّبٌ معتمَد، حضوريّة في مركزكم أو عن بعد.
-3. **مسارٌ وقياسُ أثر:** تشخيصٌ قبل وبعد، وتقريرٌ جاهزٌ ترفعونه لمموّلكم.
-4. **وجيز مهارات لموظّفيكم:** مساراتٌ واختباراتٌ وشهادات.
+اختاروا النتيجة، وأجهّز لكم برنامجا بمدرّبين معتمَدين:
+1. **الجاهزيّة للتوظيف** — ملفٌّ ومقابلةٌ وبحثٌ عن عمل (٦–١١ أسبوعا).
+2. **الجاهزيّة للسوق والعمل الحرّ** — من الفكرة إلى أول عميلٍ يدفع (١١–١٦ أسبوعا).
+3. **مهارات المستقبل** — الذكاء الاصطناعيّ والأتمتة والبيانات والأمن السيبرانيّ (١١–١٣ أسبوعا).
 
-**السعر:** ٣٩ $ للمقعد في السنة. **التجربة الأولى:** خصم ٣٠٪ في السنة الأولى (٢٧ $)، مقابل دراسة أثرٍ مكتوبة.
-الحدّ الأدنى ٢٥ مقعدا. البرامجُ الممَوَّلة تُسعَّر على ميزانيّتها.
-
-**الخطوة التالية:** مكالمةُ ٢٠ دقيقة نعرض فيها ما يناسب برنامجكم.
+**التنفيذ:** عن بعد، أو حضوريّ في مركزكم، أو هجين. **التقرير:** قبل/بعد وإتمامٌ وشهادات، جاهزٌ لمموّلكم.
+**وجيز مهارات مشمولٌ** لكلّ متعلّمٍ سنةً (مسارات واختبارات وشهادات).
+**السعر:** يُحسب لكلّ منظّمةٍ حسب النتيجة والشكل وعدد المتعلّمين، ويمكن أن يُربط جزءٌ منه بتحقّق النتيجة.
+**الخطوة التالية:** مكالمةُ ٢٠ دقيقة نحدّد فيها نتيجتكم وشكلَ التنفيذ.
 
 ## Offer page (English)
 
-**Wajeez for organisations: skills for your team and the people you serve, with impact reporting built in.**
+**Wajeez for organisations: future skills for the people you serve, with outcomes we measure.**
 
-1. **Sponsored seats:** you fund a number of seats; each beneficiary gets a personal code. You get usage reports.
-2. **A cohort for your group:** certified trainer, in person at your centre or online.
-3. **Path + impact measurement:** before/after diagnostic and a report you can hand to your funder.
-4. **Wajeez Maharat for your staff:** career paths, quizzes, certificates.
+Pick the outcome and we build a programme with certified trainers:
+1. **Job readiness**: CV, interview, job search (6–11 weeks).
+2. **Market readiness and self-employment**: from idea to first paying customer (11–16 weeks).
+3. **Future skills**: AI, automation, data and cybersecurity (11–13 weeks).
 
-**Price:** $39 per seat per year. **First pilot:** 30% off in year 1 ($27) in return for a written impact study. Minimum 25 seats. Funded programmes are priced on their budget.
-
-**Next step:** a 20-minute call to show what fits your programme.
+**Delivery:** online, in person at your centre, or hybrid. **Reporting:** before/after results, completion and certificates, ready for your funder.
+**Wajeez Maharat is included** for every learner for a year (paths, quizzes, certificates).
+**Price:** set per organisation by outcome, format and number of learners; part of it can be tied to hitting the outcome.
+**Next step:** a 20-minute call to agree your outcome and delivery format.
 
 ---
 
@@ -43,7 +43,7 @@
 السلام عليكم [الاسم]،
 
 نحن في وجيز. يستخدم منصّتنا [رقم موثَّق] متعلّم، وتعتمد عليها مؤسّساتٌ مثل [عميلٌ وافق على ذكره].
-نبني اليوم برامج مهاراتٍ للمنظّمات: مقاعدُ برعاية، أو شعبةٌ لمجموعتكم بمدرّب معتمَد، مع تقريرِ أثرٍ جاهزٍ لمموّليكم.
+نقدّم للمنظّمات برامجَ مهارات مستقبلٍ بمدرّبين معتمَدين، بنتيجةٍ تُقاس (جاهزيّة للتوظيف أو للسوق)، مع تقريرِ أثرٍ جاهزٍ لمموّليكم.
 
 هل يناسبكم لقاءٌ قصير (٢٠ دقيقة) لنرى إن كان يخدم برنامجا عندكم؟
 
@@ -56,7 +56,7 @@
 Dear [Name],
 
 We are Wajeez. [Verified number] learners use our platform, and organisations such as [client who agreed to be named] rely on it.
-We now run skills programmes for organisations: sponsored seats, or a cohort for your group with a certified trainer, plus a ready impact report for your funders.
+We now run future-skills programmes for organisations with certified trainers and a measured outcome (job or market readiness), plus a ready impact report for your funders.
 
 Would a 20-minute call suit, to see if it fits a programme you run?
 
@@ -73,7 +73,7 @@ Would a 20-minute call suit, to see if it fits a programme you run?
 رأيتُ أنّ برنامجكم [اسم البرنامج] يدرّب الشباب على [المجال]. نقدّم تدريبا بمدرّبين معتمَدين،
 وتشخيصا قبل البرنامج وبعده يعطيكم أرقامَ الأثر لتقاريركم.
 
-نبدأ بتجربةٍ صغيرة (٢٥–٥٠ مقعدا) بسعرٍ مخفّض، ونكتب معكم دراسةَ أثرٍ في نهايتها.
+نبدأ بمجموعةٍ تجريبيّة (٢٥ متعلّما فأكثر) بسعرٍ يُحسب لبرنامجكم، ونكتب معكم دراسةَ أثرٍ في نهايتها.
 هل نحدّد مكالمة؟
 
 ## Email 2 — Programme implementer (English)
@@ -84,7 +84,7 @@ Hi [Name],
 
 I saw that [Programme] trains young people in [area]. We provide training with certified trainers, plus a diagnostic before and after the programme that gives you impact figures for your reports.
 
-We would start with a small pilot (25–50 seats) at a reduced price and write an impact study with you at the end.
+We would start with a pilot cohort (25 learners or more) priced for your programme, and write an impact study with you at the end.
 Shall we set a call?
 
 ---
