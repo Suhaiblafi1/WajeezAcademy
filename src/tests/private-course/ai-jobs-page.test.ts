@@ -58,14 +58,14 @@ describe('② معاينة الرابط', () => {
   it('عنوان الدورة وصورة منشورها — بلا ذيل اسم الأكاديمية', () => {
     expect(html).toContain(`<title>${AI_JOBS_SEO.title}</title>`)
     expect(html).toContain(`<meta property="og:title" content="${AI_JOBS_SEO.title}" />`)
-    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v3.jpg" />')
+    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v4.jpg" />')
     expect(html).not.toMatch(/<title>[^<]*أكاديمية وجيز/)
     expect(html).toContain('<link rel="canonical" href="https://www.wajeezacademy.com/ai-jobs" />')
   })
 
   it('والصورتان في المستودع', () => {
     const files = readdirSync(join(process.cwd(), 'public/campaigns/ai-jobs'))
-    expect(files.sort()).toEqual(['og-v3.jpg', 'suhaib.jpg'])
+    expect(files.sort()).toEqual(['og-v4.jpg', 'suhaib.jpg'])
   })
 
   it('وليست في صفحات الأكاديمية العامة ولا خريطة موقعها', () => {
@@ -103,13 +103,14 @@ describe('④ المساحة الخاصة خارج شريط الإدارة', () 
     expect(AI_JOBS.sections.map((s) => new Date(s.endsAt).getUTCHours() + 3)).toEqual([15])
   })
 
-  it('⚠️ الجمعة 25 ديسمبر، شعبة واحدة صباحية (٢٩ نوفمبر ٢٠٢٦)', () => {
-    /* «change the date to be 25th of Dec» و«شعبة واحدة صباحية فقط» */
+  it('⚠️ السبت 26 ديسمبر، شعبة واحدة صباحية (٢٩ نوفمبر ٢٠٢٦)', () => {
+    /* «شعبة واحدة صباحية فقط»، ثم «الشعبة يجب أن تكون ٢٦ يوم السبت بدلا من الجمعة» */
     expect(AI_JOBS.sections.map((s) => s.key)).toEqual(['morning'])
     const start = new Date(AI_JOBS.sections[0].startsAt)
-    expect(start.toISOString().slice(0, 10)).toBe('2026-12-25')
-    expect(start.getUTCDay(), 'ليس يوم جمعة').toBe(5)
-    expect(AI_JOBS.dateLabel).toBe('الجمعة 25 ديسمبر 2026')
+    expect(start.toISOString().slice(0, 10)).toBe('2026-12-26')
+    expect(start.getUTCDay(), 'ليس يوم سبت').toBe(6)
+    expect(AI_JOBS.dateLabel).toBe('السبت 26 ديسمبر 2026')
+    expect(FAQS.map((f) => f.q).join(' '), 'سؤال عن يوم غير يوم الدورة').not.toMatch(/الجمعة|الأحد|الخميس/)
     const form = read('src/pages/ai-jobs/RegisterForm.tsx')
     expect(form, 'سؤال عن شعبة لا خيار فيها').toMatch(/AI_JOBS\.sections\.length === 1 \? \(\s*<div className="aij-field">\s*<span className="aij-label">موعد الدورة/)
     expect(codeOf(read('src/pages/ai-jobs/AiJobs.tsx')), 'وعد بشعبتين').not.toMatch(/شعبتين/)
