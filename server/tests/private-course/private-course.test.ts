@@ -28,6 +28,8 @@ import { leadEventId, setMetaSenderForTests, settleMetaForTests } from '../../se
 import { setCardPaymentsForTests } from '../../services/private-course/registration.service'
 import { createHash, createHmac } from 'node:crypto'
 import { runJob } from '../../worker/jobs'
+import { dueSignupReminder, runSignupReminders } from '../../services/private-course/remind-me.service'
+import { JOB_CHECK_PROMPT, JOB_CHECK_PROMPT_TITLE } from '../../../src/application/private-course/job-check-prompt'
 
 let prisma: PrismaClient
 let auth: AuthService
@@ -1264,5 +1266,131 @@ describe('⑮ الموعد الجديد وشعبة واحدة', () => {
     const update = sql.split('\n').find((l) => l.startsWith('UPDATE "PrivateRegistration"'))!
     await prisma.$executeRawUnsafe(update)
     expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })).sectionKey).toBe('morning')
+  })
+})
+
+/* ═══ ⑰ «لست جاهزا الآن؟» — برومبتٌ مجّانيّ وتذكيران قبل الدورة (٣٠ نوفمبر ٢٠٢٦) ═══
+   «نفّذ ١ و٢»: من لم يحجز يكتب بريده فيصله «برومبت فحص الوظيفة» فورا، ثمّ تذكيرٌ قبل الدورة بأسبوع وآخرُ قبلها بيومين —
+   ما لم يحجز أو يوقف التذكير برابط الرسالة. ولا أثرَ في سجلّ الأكاديميّة. */
+describe('⑰ لست جاهزا الآن — البرومبت والتذكير', () => {
+  const DAY = 86_400_000
+  const START = Date.parse(AI_JOBS.sections[0].startsAt)
+  /* ظهرُ عمّان (09:00Z) يومَ «قبل أسبوع» ويومَ «قبل يومين» */
+  const WEEK_NOON = new Date(Date.parse('2026-12-19T09:00:00.000Z'))
+  const LAST_NOON = new Date(Date.parse('2026-12-24T09:00:00.000Z'))
+  const mailsTo = (email: string) => sent.filter((x) => x.mail.to === email).map((x) => x.mail)
+  let n = 0
+  const ask = (payload: Record<string, unknown>) => {
+    ip += 1
+    return app.inject({ method: 'POST', url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/remind-me`, remoteAddress: `10.85.0.${ip}`, payload })
+  }
+  async function signup(createdAt: Date, data: Record<string, unknown> = {}) {
+    n += 1
+    return prisma.privateReminderSignup.create({
+      data: { courseSlug: AI_JOBS_SLUG, email: `nudge-${n}@test.local`, unsubToken: `nudge${n}`.padEnd(24, 'x'), createdAt, ...data },
+    })
+  }
+  const stamps = (id: string) => prisma.privateReminderSignup.findUniqueOrThrow({ where: { id } })
+  /* Gmail مضبوط — فلا يتعلّق هذا الجزءُ بما قبله */
+  beforeAll(async () => { await asOwner('PUT', '/api/v1/private/mail', { appPassword: 'abcd efgh ijkl mnop' }) })
+
+  it('⚠️ الطلب يرسل البرومبت كاملا ورابط إيقاف — ولا عدد مقاعد ولا خصم ولا بلاك فرايدي', async () => {
+    expect((await ask({ email: 'not-an-email' })).statusCode).toBe(422)
+    expect((await ask({ email: 'bot@test.local', website: 'http://spam' })).statusCode, 'حقل الفخ').toBe(400)
+    const res = await ask({ email: 'Ready-Later@Test.local', source: 'Instagram · story' })
+    expect(res.statusCode, res.body).toBe(201)
+    expect(res.json()).toEqual({ ok: true, mailed: true })
+    const row = await prisma.privateReminderSignup.findFirstOrThrow({ where: { email: 'ready-later@test.local' } })
+    expect(row).toMatchObject({ source: 'Instagram · story', unsubscribedAt: null })
+    expect(row.promptSentAt).not.toBeNull()
+    const [mail, ...more] = mailsTo('ready-later@test.local')
+    expect(more).toHaveLength(0)
+    expect(mail.subject).toBe(JOB_CHECK_PROMPT_TITLE)
+    expect(mail.text).toContain(JOB_CHECK_PROMPT)
+    expect(mail.html).toContain('افحص الوظيفة بهذه المعايير')
+    expect(mail.unsubscribeUrl).toMatch(new RegExp(`/api/v1/public/private-courses/${AI_JOBS_SLUG}/remind-me/stop/${row.unsubToken}$`))
+    expect(mail.html).toContain(mail.unsubscribeUrl!)
+    expect(mail.html).toContain('/ai-jobs?src=remind#register')
+    /* النصُّ المرئيّ — لا وسومُ HTML («width:100%» ليس خصما) */
+    for (const body of [mail.html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' '), mail.text]) {
+      expect(body).not.toMatch(/متوفر\s*\d|آخر مقعدين|\d+\s*مقاعد|خصم|\d+%|black\s*friday|بلاك/i)
+      expect(body).not.toMatch(/وجيز|wajeez/i)
+    }
+
+    /* وطلبٌ ثانٍ بالبريد نفسِه لا ينشئ صفّا ثانيا، ومصدرُه الأوّلُ يبقى */
+    await ask({ email: 'ready-later@test.local' })
+    expect(await prisma.privateReminderSignup.count({ where: { email: 'ready-later@test.local' } })).toBe(1)
+    expect((await stamps(row.id)).source).toBe('Instagram · story')
+  })
+
+  it('⚠️ رابط الإيقاف يوقف التذكير بلا دخول — في المتصفح وبضغطة Gmail — وطلب جديد يعيده', async () => {
+    await ask({ email: 'stop-me@test.local' })
+    const row = await prisma.privateReminderSignup.findFirstOrThrow({ where: { email: 'stop-me@test.local' } })
+    const url = `/api/v1/public/private-courses/${AI_JOBS_SLUG}/remind-me/stop/${row.unsubToken}`
+    const page = await app.inject({ method: 'GET', url })
+    expect(page.statusCode).toBe(200)
+    expect(page.headers['content-type']).toMatch(/text\/html/)
+    expect(page.body).toContain('أوقفنا التذكير')
+    expect((await stamps(row.id)).unsubscribedAt).not.toBeNull()
+    expect((await app.inject({ method: 'POST', url })).json()).toEqual({ ok: true })
+    expect((await app.inject({ method: 'GET', url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/remind-me/stop/${'z'.repeat(24)}` })).statusCode).toBe(404)
+    await ask({ email: 'stop-me@test.local' })
+    expect((await stamps(row.id)).unsubscribedAt, 'طلب جديد لم يعد التذكير').toBeNull()
+  })
+
+  it('⚠️ قبل أسبوع يذكر من طلب قبل يوم فأكثر — ولا من حجز ولا من أوقف ولا من طلب للتو، ولا ليلا', async () => {
+    const early = await signup(new Date(Date.parse('2026-12-10T09:00:00.000Z')))
+    const justNow = await signup(new Date(WEEK_NOON.getTime() - 3 * 3_600_000))
+    const stopped = await signup(new Date(Date.parse('2026-12-10T09:00:00.000Z')), { unsubscribedAt: new Date() })
+    const booked = await signup(new Date(Date.parse('2026-12-10T09:00:00.000Z')))
+    await prisma.privateRegistration.create({
+      data: { courseSlug: AI_JOBS_SLUG, sectionKey: 'morning', fullName: 'نور', email: booked.email, phone: '+962791234567', phoneCountry: 'JO', payToken: 'nudge-booked'.padEnd(24, 'x') },
+    })
+
+    expect((await runSignupReminders(prisma, new Date(WEEK_NOON.getTime() - DAY))).summaryAr, 'قبل موعده').toBe('ليس موعد تذكير')
+    expect((await runSignupReminders(prisma, new Date(Date.parse('2026-12-19T20:00:00.000Z')))).summaryAr).toBe('خارج ساعات الإرسال')
+
+    const out = await runSignupReminders(prisma, WEEK_NOON)
+    expect(out.done, out.summaryAr).toBeGreaterThanOrEqual(1)
+    const [mail, ...more] = mailsTo(early.email)
+    expect(more).toHaveLength(0)
+    expect(mail.subject).toBe(`باقي أسبوع على الدورة — ${AI_JOBS.dateLabel}`)
+    expect(mail.text).toContain(AI_JOBS.dateLabel)
+    expect(mail.text, 'البرومبت في كل تذكير').not.toContain(JOB_CHECK_PROMPT)
+    expect(mail.unsubscribeUrl).toContain(early.unsubToken)
+    expect((await stamps(early.id)).weekSentAt).toEqual(WEEK_NOON)
+    for (const quiet of [justNow, stopped, booked]) expect(mailsTo(quiet.email), quiet.email).toHaveLength(0)
+
+    await runSignupReminders(prisma, new Date(WEEK_NOON.getTime() + 3_600_000))
+    expect(mailsTo(early.email), 'تكرر تذكير الأسبوع').toHaveLength(1)
+  })
+
+  it('⚠️ قبل يومين آخر تذكير — ومن فاته الأسبوع تصله الأخيرة وحدها، ثم لا شيء بعد بدء الدورة', async () => {
+    const both = await signup(new Date(Date.parse('2026-12-10T09:00:00.000Z')), { weekSentAt: WEEK_NOON })
+    const late = await signup(new Date(Date.parse('2026-12-21T09:00:00.000Z')))
+    await runSignupReminders(prisma, LAST_NOON)
+    expect(mailsTo(both.email).map((m) => m.subject)).toEqual([`بعد يومين: ${AI_JOBS.headline}`])
+    expect(mailsTo(late.email).map((m) => m.subject)).toEqual([`بعد يومين: ${AI_JOBS.headline}`])
+    expect((await stamps(late.id)).weekSentAt, 'كتب الأسبوع لمن لم يصله').toBeNull()
+    expect((await stamps(late.id)).lastSentAt).toEqual(LAST_NOON)
+
+    await runSignupReminders(prisma, new Date(LAST_NOON.getTime() + 3_600_000))
+    expect(mailsTo(late.email), 'تكرر الأخير').toHaveLength(1)
+    const after = await signup(new Date(Date.parse('2026-12-20T09:00:00.000Z')))
+    expect(dueSignupReminder(after, new Date(START + 3_600_000)), 'بعد بدء الدورة').toBeNull()
+  })
+
+  it('⚠️ الوظيفة في العامل بلا أثر في سجل الأكاديمية — واللوحة تعدهم لصاحبها وحده', async () => {
+    await runJob(prisma, 'private_course_signup_reminders', LAST_NOON)
+    expect(await prisma.auditEvent.count({ where: { action: 'worker.private_course_signup_reminders' } }), 'أثر في سجل الأكاديمية').toBe(0)
+
+    const res = await asOwner('GET', `/api/v1/private/courses/${AI_JOBS_SLUG}`)
+    expect(res.statusCode).toBe(200)
+    const signups = res.json().signups as { total: number; booked: number; stopped: number; rows: { email: string; booked: boolean }[] }
+    expect(signups.total).toBe(await prisma.privateReminderSignup.count({ where: { courseSlug: AI_JOBS_SLUG } }))
+    expect(signups.booked).toBeGreaterThanOrEqual(1)
+    expect(signups.stopped).toBeGreaterThanOrEqual(1)
+    const other = await app.inject({ method: 'GET', url: `/api/v1/private/courses/${AI_JOBS_SLUG}`, cookies: { wajeez_session: otherAdminToken } })
+    expect(other.statusCode).toBe(404)
   })
 })

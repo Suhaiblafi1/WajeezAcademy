@@ -85,6 +85,11 @@ describe('③ النص بلا تشكيل', () => {
     'src/pages/private/PrivateWorkspace.tsx',
     'src/application/private-course/ai-jobs.ts',
     'server/services/private-course/confirmation-mail.ts',
+    /* «لست جاهزا الآن؟» — الصندوقُ والبرومبتُ ورسائلُه (٣٠ نوفمبر ٢٠٢٦) */
+    'src/pages/ai-jobs/RemindMe.tsx',
+    'src/application/private-course/job-check-prompt.ts',
+    'server/services/private-course/remind-me-mail.ts',
+    'server/services/private-course/remind-me.service.ts',
   ]) {
     it(f, () => {
       expect(markedTexts(f, read(f))).toEqual([])
@@ -414,5 +419,36 @@ describe('⑪ بلا 100$ مشطوبة ولا خصم', () => {
     expect(AI_JOBS_SEO.description).toContain(`${AI_JOBS.priceUsd}$`)
     expect(shareInviteText('https://x.test')).not.toMatch(/بدل|100\$/)
     expect(code(read('server/services/private-course/reminder-mail.ts'))).not.toMatch(/<s[\s>]|listPrice/)
+  })
+})
+
+/* ═══ ⑫ «لست جاهزا الآن؟» — برومبتٌ مجّانيّ وتذكيران (٣٠ نوفمبر ٢٠٢٦) ═══
+   «نفّذ ١ و٢». الصندوقُ تحت النموذج في قسم التسجيل، والبرومبتُ نصٌّ واحدٌ يقرؤه الصندوقُ والبريد،
+   ومعاييرُه معاييرُ «كيف تختار الوظيفة المناسبة في الخليج» نفسُها. والطلبُ حدثٌ مخصّصٌ لا `Lead`. */
+describe('⑫ لست جاهزا الآن', () => {
+  it('⚠️ الصندوق تحت النموذج في قسم التسجيل — ويطلب البريد وحده بحقل الفخ', () => {
+    const page = codeOf(read('src/pages/ai-jobs/AiJobs.tsx'))
+    const register = page.slice(page.indexOf('id="register"'), page.indexOf('</section>', page.indexOf('id="register"')))
+    expect(register, 'الصندوق خارج قسم التسجيل').toMatch(/<RegisterForm \/>\s*(\{\}\s*)?<RemindMe \/>/)
+    const box = codeOf(read('src/pages/ai-jobs/RemindMe.tsx'))
+    expect(box).toMatch(/\/remind-me`/)
+    expect(box).toMatch(/website: hp\.value/)
+    expect(box).toMatch(/\{hp\.field\}/)
+    expect(box, 'يسأل عن غير البريد').not.toMatch(/fullName|phone/)
+  })
+
+  it('⚠️ والطلب حدث مخصص لا Lead — الإعلان يحسن على الحجز وحده', () => {
+    const box = codeOf(read('src/pages/ai-jobs/RemindMe.tsx'))
+    expect(box).toMatch(/trackCustomPixel\('PromptRequested'\)/)
+    expect(box).not.toMatch(/trackPixel\(/)
+  })
+
+  it('والبرومبت يفحص بمعايير الصفحة نفسها، وفيه مكان الإعلان والسيرة', async () => {
+    const { JOB_CHECK_PROMPT } = await import('@/application/private-course/job-check-prompt')
+    const { TIPS } = await import('@/pages/ai-jobs/content')
+    for (const word of ['الحزمة', 'تكلفة المعيشة', 'التأشيرة', 'التوطين', 'سمعة', 'الاحتيال']) expect(JOB_CHECK_PROMPT, word).toContain(word)
+    expect(TIPS).toHaveLength(6)
+    expect(JOB_CHECK_PROMPT).toMatch(/\[الصق الإعلان هنا\]/)
+    expect(JOB_CHECK_PROMPT).toMatch(/\[الصق ملخص سيرتك هنا\]/)
   })
 })

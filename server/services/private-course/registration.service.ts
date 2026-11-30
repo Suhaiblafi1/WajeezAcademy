@@ -266,7 +266,7 @@ async function storeProof(proof: ProofInput) {
 }
 
 /** المصدرُ نصٌّ قصيرٌ يُقرأ في اللوحة — لا يُخزَّن منه ما يتجاوز سطرا */
-function cleanSource(raw: string | undefined): string | null {
+export function cleanSource(raw: string | undefined): string | null {
   const v = (raw ?? '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
   return v || null
 }

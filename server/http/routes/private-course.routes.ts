@@ -15,6 +15,7 @@ import { saveGmailConfig } from '../../services/private-course/mailer'
 import { dismissUnmatched, saveStripeSecret } from '../../services/private-course/stripe-config'
 import { handleStripeWebhook } from '../../services/private-course/stripe-webhook'
 import { reportPendingPurchases, saveMetaConfig } from '../../services/private-course/meta-capi'
+import { requestReminder, signupsView, stopPageHtml, stopReminders } from '../../services/private-course/remind-me.service'
 import {
   clearCourseFile, confirmRegistration, courseFile, deleteRegistration, exportXlsx, moveSection, ownerOverview,
   chooseCard, payInfo, proofOf, publicCourseState, submitProof, registerPublic, rejectRegistration, reopenRegistration, sendConfirmation, sendTestMail,
@@ -79,6 +80,35 @@ export function registerPrivateCourseRoutes(app: FastifyInstance, prisma: Prisma
     return reply.status(201).send(r)
   })
 
+  /* ═══ «لست جاهزا الآن؟» — برومبتٌ مجّانيّ وتذكيران قبل الدورة (٣٠ نوفمبر ٢٠٢٦، `remind-me.service.ts`) ═══ */
+
+  app.post('/api/v1/public/private-courses/:slug/remind-me', {
+    config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+    schema: { tags: ['private-course'], summary: 'طلب برومبت فحص الوظيفة والتذكير قبل الدورة' },
+  }, async (req, reply) => {
+    assertNotBot(req.body)
+    const { slug } = slugParam.parse(req.params)
+    const body = z.object({
+      email: z.string().trim().email('البريد الإلكتروني غير صحيح').max(200),
+      source: z.string().max(300).optional(),
+    }).parse(req.body)
+    return reply.status(201).send(await requestReminder(prisma, slug, body))
+  })
+
+  /* رابطُ «أوقف التذكير» في الرسالة: يُفتح في المتصفّح (GET)، أو يضغطه Gmail بضغطةٍ واحدة (POST) */
+  const stopRoute = { config: { rateLimit: { max: 30, timeWindow: '15 minutes' } }, schema: { tags: ['private-course'], summary: 'إيقاف التذكير من رابط الرسالة' } }
+  const stopParams = z.object({ slug: z.string().min(1).max(60), token: z.string().min(1).max(200) })
+  app.get('/api/v1/public/private-courses/:slug/remind-me/stop/:token', stopRoute, async (req, reply) => {
+    const { slug, token } = stopParams.parse(req.params)
+    const ok = await stopReminders(prisma, slug, token)
+    return reply.status(ok ? 200 : 404).type('text/html; charset=utf-8').send(stopPageHtml(ok))
+  })
+  app.post('/api/v1/public/private-courses/:slug/remind-me/stop/:token', stopRoute, async (req, reply) => {
+    const { slug, token } = stopParams.parse(req.params)
+    const ok = await stopReminders(prisma, slug, token)
+    return reply.status(ok ? 200 : 404).send({ ok })
+  })
+
   /* ═══ رابطُ الدفع باسمه — يرفع منه الحوالةَ متى حوّل (٢٠ نوفمبر ٢٠٢٦) ═══ */
 
   app.get('/api/v1/public/private-courses/:slug/pay/:token', {
@@ -133,7 +163,11 @@ export function registerPrivateCourseRoutes(app: FastifyInstance, prisma: Prisma
   app.get('/api/v1/private/courses/:slug', {
     preHandler: requirePrivateOwner,
     schema: { tags: ['private-course'], summary: 'الدورة الخاصة: إعداداتها ومسجلوها' },
-  }, async (req) => ownerOverview(prisma, slugParam.parse(req.params).slug))
+  }, async (req) => {
+    const { slug } = slugParam.parse(req.params)
+    /* ومن طلب البرومبت والتذكير — «لست جاهزا الآن؟» (٣٠ نوفمبر ٢٠٢٦) */
+    return { ...(await ownerOverview(prisma, slug)), signups: await signupsView(prisma, slug) }
+  })
 
   app.patch('/api/v1/private/courses/:slug', {
     preHandler: requirePrivateOwner,

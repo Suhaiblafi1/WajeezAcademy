@@ -113,6 +113,8 @@ export interface PrivateMail {
   attachments?: { filename: string; content: Buffer; contentType: string }[]
   /** دعوةُ التقويم — تُرسل جزءا بديلا `text/calendar` فيعرضها Gmail بطاقةَ موعد */
   ics?: string
+  /** رابطُ إيقاف التذكير — ترويسةُ `List-Unsubscribe` بضغطةٍ واحدة، فيعرض Gmail «إلغاء الاشتراك» (٣٠ نوفمبر ٢٠٢٦) */
+  unsubscribeUrl?: string
 }
 
 export type PrivateMailSender = (config: GmailConfig, mail: PrivateMail) => Promise<void>
@@ -136,6 +138,9 @@ const smtpSender: PrivateMailSender = async (config, mail) => {
     html: mail.html,
     attachments: mail.attachments,
     ...(mail.ics ? { icalEvent: { filename: 'invite.ics', method: 'REQUEST', content: mail.ics } } : {}),
+    ...(mail.unsubscribeUrl
+      ? { list: { unsubscribe: mail.unsubscribeUrl }, headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }
+      : {}),
   })
 }
 
