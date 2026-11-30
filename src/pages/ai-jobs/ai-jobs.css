@@ -81,20 +81,18 @@
 .aij-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: var(--close-gap); }
 .aij-small { font-size: 14px; color: var(--ink2); }
 
-/* ── شريطُ بلاك فرايدي ── */
-.aij-bf {
+/* ── الشريطُ الأعلى: السعرُ والزرّ — وكان شريطَ «بلاك فرايدي» حتى ٣٠ نوفمبر ٢٠٢٦ ── */
+.aij-bar {
   position: sticky; top: 0; z-index: 40; background: var(--night); color: #fff;
   border-bottom: 3px solid var(--y);
 }
-.aij-bf-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
-.aij-bf-tag { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
-.aij-bf-tag b { font-family: "Marhey", "Readex Pro", sans-serif; letter-spacing: .5px; background: var(--y); color: var(--night); padding: 2px 10px; border-radius: 8px; direction: ltr; white-space: nowrap; }
-.aij-bf-off { color: var(--y); white-space: nowrap; }
-.aij-bf-mid { display: none; align-items: center; gap: 12px; font-size: 14px; color: #c9d3e6; }
-.aij-bf .aij-cta { font-size: 15px; padding: 8px 18px; box-shadow: 3px 3px 0 var(--y); background: var(--y); color: var(--night) !important; border-color: var(--y); }
-@media (min-width: 860px) { .aij-bf-mid { display: flex; } }
-/* في الهاتف: صفٌّ واحد — الوسمُ والسعرُ والزرّ. وصفُّ عدّاد المقاعد الثاني أُزيل (٢٩ نوفمبر ٢٠٢٦: «Delete the counting») */
-
+.aij-bar-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+.aij-bar-tag { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+.aij-bar-price { color: var(--y); white-space: nowrap; font-size: 16px; font-weight: 700; }
+.aij-bar-mid { display: none; align-items: center; gap: 12px; font-size: 14px; color: #c9d3e6; }
+.aij-bar .aij-cta { font-size: 15px; padding: 8px 18px; box-shadow: 3px 3px 0 var(--y); background: var(--y); color: var(--night) !important; border-color: var(--y); }
+@media (min-width: 860px) { .aij-bar-mid { display: flex; } }
+/* في الهاتف: صفٌّ واحد — السعرُ والزرّ. وصفُّ عدّاد المقاعد الثاني أُزيل (٢٩ نوفمبر ٢٠٢٦: «Delete the counting») */
 
 /* ── الافتتاح ── */
 .aij-top { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; color: var(--ink2); }
@@ -206,7 +204,6 @@
 .aij-offer { display: grid; gap: 30px; align-items: start; }
 @media (min-width: 980px) { .aij-offer { grid-template-columns: .95fr 1.05fr; gap: 44px; } }
 .aij-ticket { background: var(--night); color: #fff; border: 2px solid var(--ink); border-radius: 24px; box-shadow: 5px 5px 0 var(--ink); padding: 26px 24px; position: relative; overflow: hidden; }
-.aij-ticket::after { content: "BLACK FRIDAY"; position: absolute; left: -40px; top: 20px; transform: rotate(-35deg); background: var(--y); color: var(--night); font-family: "Marhey", "Readex Pro", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 1px; padding: 4px 48px; }
 .aij-ticket h2 { font-size: clamp(24px, 3vw, 32px); line-height: 1.35; }
 .aij-ticket .old { font-size: 24px; font-weight: 600; color: #9aa6bd; direction: ltr; text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 4px; }
 .aij-ticket .now { font-family: "Marhey", "Readex Pro", sans-serif; font-size: clamp(64px, 8vw, 92px); line-height: 1; color: var(--y); direction: ltr; }

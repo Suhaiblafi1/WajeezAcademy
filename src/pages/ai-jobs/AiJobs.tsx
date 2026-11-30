@@ -6,7 +6,8 @@
 
    فالصفحةُ منشورُه نفسُه مبسوطا: شرائحُه بترتيبها وألوانُها وخطوطُها (Readex Pro وMarhey وAref Ruqaa)، وبينها أزرارُ
    «سجّل الآن» تنزل إلى النموذج — في الشريط الأعلى، والافتتاح، وبعد الألم، وبعد النتائج، وفي التفاصيل، وفي العرض، وشريطٍ
-   ثابتٍ تحت الإبهام في الهاتف. وشريطُ بلاك فرايدي فيه المقاعدُ المتبقّيةُ لكلّ شعبة: «الخصم حتى نفاد المقاعد».
+   ثابتٍ تحت الإبهام في الهاتف. والشريطُ الأعلى فيه السعرُ و«التسجيل حتى نفاد المقاعد» — وكان شريطَ «بلاك فرايدي» حتى
+   قرارِ صاحب المنصّة (٣٠ نوفمبر ٢٠٢٦): «احذف بلاك فرايدي».
 
    ولا رأسَ للموقع ولا ذيلَ له هنا: الصفحةُ دورتُه هو، لا صفحةٌ من صفحات الأكاديميّة. */
 
@@ -162,16 +163,15 @@ export default function AiJobs() {
 
   return (
     <div className="aij" dir="rtl" lang="ar">
-      {/* ═══ شريطُ بلاك فرايدي ═══ */}
-      <div className="aij-bf">
-        <div className="aij-wrap aij-bf-in">
-          <div className="aij-bf-tag">
-            <b>BLACK FRIDAY</b>
+      {/* ═══ الشريطُ الأعلى — بلا «بلاك فرايدي» (٣٠ نوفمبر ٢٠٢٦: «احذف بلاك فرايدي») ═══ */}
+      <div className="aij-bar">
+        <div className="aij-wrap aij-bar-in">
+          <div className="aij-bar-tag">
             {/* السعرُ كما هو بلا «خصم» — قرارُ صاحب المنصّة (٢٣ نوفمبر ٢٠٢٦): «yes remove the discount» */}
-            <span className="aij-bf-off"><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> فقط</span>
+            <span className="aij-bar-price"><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> فقط</span>
           </div>
           {/* بلا عدّاد مقاعد — قرارُ صاحب المنصّة (٢٩ نوفمبر ٢٠٢٦): «Delete the counting» */}
-          <div className="aij-bf-mid">
+          <div className="aij-bar-mid">
             <span>التسجيل حتى نفاد المقاعد</span>
           </div>
           <a href="#register" className="aij-cta">سجّل الآن</a>
@@ -487,7 +487,7 @@ export default function AiJobs() {
       <div className={`aij-mobile-bar${barHidden ? ' hide' : ''}`} aria-hidden={barHidden}>
         <div className="p">
           <b>{AI_JOBS.priceUsd}$</b>
-          <small>بلاك فرايدي · حتى نفاد المقاعد</small>
+          <small>التسجيل حتى نفاد المقاعد</small>
         </div>
         <a href="#register" className="aij-cta" tabIndex={barHidden ? -1 : 0}>سجّل الآن</a>
       </div>
