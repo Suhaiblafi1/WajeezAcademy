@@ -89,6 +89,67 @@ interface Overview {
   stripe: StripeState
   meta: MetaState
   registrations: Registration[]
+  /** «لست جاهزا الآن؟» — من طلب البرومبت والتذكير (٣٠ نوفمبر ٢٠٢٦) */
+  signups: Signups
+}
+
+interface Signups {
+  total: number
+  booked: number
+  stopped: number
+  rows: {
+    id: string
+    email: string
+    source: string | null
+    createdAt: string
+    promptSentAt: string | null
+    weekSentAt: string | null
+    lastSentAt: string | null
+    stoppedAt: string | null
+    booked: boolean
+    mailError: string | null
+  }[]
+}
+
+/* ═══ «لست جاهزا الآن؟» — من طلب برومبت فحص الوظيفة والتذكير (٣٠ نوفمبر ٢٠٢٦) ═══
+   قرأُه وحدَه: ما وصله، ومن حجز بعدها، ومن أوقف التذكير. والإرسالُ آليٌّ (`remind-me.service.ts`) فلا أزرار. */
+function SignupsPanel({ signups }: { signups: Signups }) {
+  const [openList, setOpenList] = useState(false)
+  const statusOf = (r: Signups['rows'][number]): string => {
+    if (r.booked) return 'حجز'
+    if (r.stoppedAt) return `أوقف التذكير ${fmtDateTime(r.stoppedAt)}`
+    if (r.lastSentAt) return `وصله التذكير الأخير ${fmtDateTime(r.lastSentAt)}`
+    if (r.weekSentAt) return `وصله تذكير الأسبوع ${fmtDateTime(r.weekSentAt)}`
+    if (r.promptSentAt) return `وصله البرومبت ${fmtDateTime(r.promptSentAt)}`
+    return 'لم يصله البريد بعد'
+  }
+  return (
+    <Panel as="section" className="p-5" aria-labelledby="pv-signups">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="pv-signups" className="text-base font-black">طلبوا البرومبت والتذكير</h2>
+        {signups.total > 0 && (
+          <Button size="sm" onClick={() => setOpenList((v) => !v)}>{openList ? 'أخف القائمة' : 'اعرض القائمة'}</Button>
+        )}
+      </div>
+      <p className="mt-2 text-read text-muted-foreground">
+        {signups.total === 0
+          ? 'لا أحد بعد. يظهر هنا من يكتب بريده في «لست جاهزا الآن؟» تحت النموذج.'
+          : `${fmtNum(signups.total)} طلبوا · ${fmtNum(signups.booked)} حجزوا بعدها · ${fmtNum(signups.stopped)} أوقفوا التذكير. يصلهم تذكير قبل الدورة بأسبوع وبيومين.`}
+      </p>
+      {openList && (
+        <div className="mt-3 space-y-2">
+          {signups.rows.map((r) => (
+            <Inset key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-read">
+              <span dir="ltr" className="font-semibold">{r.email}</span>
+              <span className="text-muted-foreground">طلب {fmtDateTime(r.createdAt)}{r.source ? ` · ${r.source}` : ''}</span>
+              <span>{statusOf(r)}</span>
+              {r.mailError && !r.booked && <span className="text-red-300">{r.mailError}</span>}
+            </Inset>
+          ))}
+        </div>
+      )}
+    </Panel>
+  )
 }
 
 interface MetaState {
@@ -1073,6 +1134,8 @@ export default function PrivateWorkspace() {
             <GmailSettings gmail={data.gmail} onSaved={(g) => setData((d) => d && ({ ...d, gmail: g }))} />
           </div>
         </Panel>
+
+        <SignupsPanel signups={data.signups} />
 
         <Panel as="section" className="p-5" aria-labelledby="pv-regs">
           <div className="flex flex-wrap items-center justify-between gap-3">

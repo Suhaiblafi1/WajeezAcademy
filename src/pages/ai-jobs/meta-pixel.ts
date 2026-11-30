@@ -14,6 +14,7 @@
    · `Lead` حين يُحجز المقعد — وهو الحدثُ الذي يُحسَّن عليه الإعلان. ويرسله الخادمُ أيضا بالمعرّف نفسِه (٣٠ نوفمبر ٢٠٢٦).
    · `InitiateCheckout` حين يفتح صفحةَ الدفع بالبطاقة، و`AddPaymentInfo` حين يرفع الإيصال.
    · `Contact` حين يضغط واتساب.
+   · `PromptRequested` (مخصّص) حين يطلب برومبت فحص الوظيفة — «لست جاهزا الآن؟» (٣٠ نوفمبر ٢٠٢٦).
 
    والسياسةُ في `deploy/Caddyfile` تسمح لـ`connect.facebook.net` (السكربت) و`www.facebook.com` (الإرسال) — وبدونهما
    يُردّ البكسلُ صامتا. ويحرسهما `src/tests/private-course/ai-jobs-page.test.ts`. */
@@ -78,6 +79,17 @@ export function trackPixel(event: PixelEvent, params?: Record<string, unknown>, 
     else window.fbq('track', event)
   } catch {
     /* البكسلُ قياسٌ لا شرط — لا يمنع حجزا ولا دفعا */
+  }
+}
+
+/** حدثٌ مخصّص — لا يُحسَّن عليه الإعلان، ويُبنى منه جمهورٌ يُعاد استهدافُه. «لست جاهزا الآن؟» (٣٠ نوفمبر ٢٠٢٦) */
+export function trackCustomPixel(name: 'PromptRequested', params?: Record<string, unknown>): void {
+  try {
+    if (typeof window === 'undefined' || !window.fbq) return
+    if (params) window.fbq('trackCustom', name, params)
+    else window.fbq('trackCustom', name)
+  } catch {
+    /* قياسٌ لا شرط */
   }
 }
 

@@ -19,6 +19,7 @@ import { BONUS, DOORS, FACTS, FEATURES, GUARANTEE, NOT_FOR, PAINS, RESULTS, SKIL
 import { useCourseState } from './course-state'
 import { loadMetaPixel, trackPixel } from './meta-pixel'
 import RegisterForm from './RegisterForm'
+import RemindMe from './RemindMe'
 import './ai-jobs.css'
 
 const PHOTO = '/campaigns/ai-jobs/suhaib.jpg'
@@ -448,6 +449,8 @@ export default function AiJobs() {
           </div>
 
           <RegisterForm />
+          {/* «لست جاهزا الآن؟» — برومبتٌ مجّانيّ وتذكيران (٣٠ نوفمبر ٢٠٢٦، اقتراحُ «١») */}
+          <RemindMe />
         </div>
       </section>
 

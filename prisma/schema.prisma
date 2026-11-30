@@ -5452,6 +5452,33 @@ model PrivateCourse {
   updatedAt DateTime @updatedAt
 
   registrations PrivateRegistration[]
+  reminderSignups PrivateReminderSignup[]
+}
+
+/// من لم يحجز بعد فطلب «برومبت فحص الوظيفة» والتذكيرَ قبل الدورة من صفحتها (٣٠ نوفمبر ٢٠٢٦) — بريدُه وحدَه.
+/// يصله البرومبتُ فورا، ثمّ تذكيران: قبل الدورة بأسبوع وبيومين — ما لم يحجز أو يوقف التذكير (`remind-me.service.ts`)
+model PrivateReminderSignup {
+  id             String    @id @default(uuid()) @db.Uuid
+  courseSlug     String
+  /// بحروفٍ صغيرة — وطلبٌ ثانٍ بالبريد نفسِه لا ينشئ صفّا ثانيا
+  email          String
+  /// من أين جاء — كمصدر الحجز (`?src=` و`utm_*`)
+  source         String?
+  /// رابطُ إيقاف التذكير في كلّ رسالة — بلا دخول
+  unsubToken     String    @unique
+  promptSentAt   DateTime?
+  /// التذكيران — مرّةً لكلٍّ
+  weekSentAt     DateTime?
+  lastSentAt     DateTime?
+  /// آخرُ إخفاقٍ في الإرسال — ويُمحى بأوّل إرسالٍ ينجح
+  mailError      String?
+  unsubscribedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  course PrivateCourse @relation(fields: [courseSlug], references: [slug], onDelete: Cascade)
+
+  @@unique([courseSlug, email])
 }
 
 /// تسجيلُ متعلّمٍ من الصفحة — باسمه وبريده ورقمه بمفتاح دولته، وصورةِ حوالته

@@ -226,6 +226,19 @@
 .aij-howto li::before { counter-increment: s; content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--y); border: 2px solid var(--ink); font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; margin-top: 2px; }
 
 /* ── النموذج ── */
+/* ── «لست جاهزا الآن؟» — تحت النموذج بعرض الصفّ كلّه (٣٠ نوفمبر ٢٠٢٦) ── */
+.aij-remind { grid-column: 1 / -1; padding: 24px 22px; background: #fff; }
+@media (min-width: 640px) { .aij-remind { padding: 28px 30px; } }
+.aij-remind h3 { font-size: clamp(20px, 2.4vw, 24px); line-height: 1.4; }
+.aij-remind-lead { margin-top: 8px; font-size: 16px; line-height: 1.8; color: var(--ink2); max-width: var(--measure); }
+.aij-remind .aij-label { margin-top: 16px; }
+.aij-remind-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.aij-remind-row .aij-input { flex: 1 1 240px; }
+.aij-remind-row .aij-cta { flex: 0 0 auto; }
+.aij-remind .aij-howto { margin-top: 14px; }
+.aij-remind > .aij-cta { margin-top: 18px; }
+.aij-prompt { margin-top: 14px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 15px; line-height: 1.8; background: var(--ice); border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; }
+
 .aij-form { padding: 26px 22px; }
 @media (min-width: 640px) { .aij-form { padding: 32px 30px; } }
 .aij-form h2 { font-size: clamp(22px, 2.6vw, 28px); line-height: 1.4; }
