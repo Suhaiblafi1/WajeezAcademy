@@ -380,7 +380,8 @@ describe('⑩ شخصان بسعر، والتسجيل، وكعكتا البكسل
 /* ═══ ⑪ بلا ١٠٠$ مشطوبة (٢٣ نوفمبر ٢٠٢٦) ═══
    قرارُ صاحب المنصّة: «take out from the landing page the 100 price» — وقبله: «الـ١٠٠ دولار واضحةٌ أنّها كذبة». فلا سعرَ
    مشطوبٌ ولا «وفّر» (فرقُه عن الـ١٠٠) في الصفحة، ولا «بدل ١٠٠$» في وصفها ولا رسالةِ المشاركة ولا بريدِ التذكير. وشارةُ
-   بلاك فرايدي باقيةٌ اسما، ونُزع منها «خصم ٨٠٪» و«الخصم حتى نفاد المقاعد»: «yes remove the discount». */
+   بلاك فرايدي بقيت اسما، ونُزع منها «خصم ٨٠٪» و«الخصم حتى نفاد المقاعد»: «yes remove the discount» — ثمّ نُزع الاسمُ
+   نفسُه (٣٠ نوفمبر ٢٠٢٦): «احذف بلاك فرايدي». */
 describe('⑪ بلا 100$ مشطوبة ولا خصم', () => {
   const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
 
@@ -389,9 +390,16 @@ describe('⑪ بلا 100$ مشطوبة ولا خصم', () => {
     expect(page, 'سعر مشطوب').not.toMatch(/<s[\s>]/)
     expect(page, '«وفّر»').not.toMatch(/وفّر/)
     expect(page, 'خصم أو نسبته').not.toMatch(/خصم|\d+%/)
-    expect(page).toMatch(/className="aij-bf-off"><bdi dir="ltr">\{AI_JOBS\.priceUsd\}\$<\/bdi> فقط/)
+    expect(page).toMatch(/className="aij-bar-price"><bdi dir="ltr">\{AI_JOBS\.priceUsd\}\$<\/bdi> فقط/)
     expect(page).toMatch(/<b>\{AI_JOBS\.priceUsd\}\$<\/b>/)
     expect('listPriceUsd' in AI_JOBS, 'عاد «السعر قبل» إلى الثوابت').toBe(false)
+  })
+
+  it('⚠️ ولا «بلاك فرايدي» في أي ملف من الصفحة ولا أنماطها (٣٠ نوفمبر ٢٠٢٦)', () => {
+    /* «احذف بلاك فرايدي» — والشارةُ كانت في الشيفرة وفي `content:` من الأنماط، فيُفحص الاثنان بلا تعليقاتهما */
+    const files = readdirSync(join(process.cwd(), 'src/pages/ai-jobs')).filter((n) => /\.(tsx|ts|css)$/.test(n))
+    expect(files).toContain('ai-jobs.css')
+    for (const f of files) expect(code(read(`src/pages/ai-jobs/${f}`)), f).not.toMatch(/black\s*friday|بلاك\s*فرايدي/i)
   })
 
   it('⚠️ ولا «بدل 100$» في الوصف ولا رسالة المشاركة ولا بريد التذكير', () => {
