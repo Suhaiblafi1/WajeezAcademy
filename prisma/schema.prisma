@@ -5508,6 +5508,8 @@ model PrivateRegistration {
   /// أُبلغ Meta بالشراء حين تأكّد (`meta-capi.ts`) — مرّةً واحدة
   metaSentAt   DateTime?
   metaError    String?
+  /// أُبلغ Meta بالحجز من الخادم (`Lead`) — مرّةً واحدة، بمعرّف البكسل نفسِه فلا يُعدّ مرّتين (٣٠ نوفمبر ٢٠٢٦)
+  metaLeadAt   DateTime?
   /// تسجيلُ الدورة — أُرسل رابطُه بعدها (`recording-mail.ts`)
   recordingSentAt DateTime?
   recordingUrl    String?

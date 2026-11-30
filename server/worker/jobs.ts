@@ -55,6 +55,7 @@ import { getCalendlyConfig, recordCalendlySync } from '../services/integrations.
 import { CalendlyWebhookService } from '../services/calendly-webhook.service'
 import { CHECKOUT_HOLD_MS, TEAM_HOLD_MS, teamHeldOrderIds } from '../services/commerce/seat-hold'
 import { runPrivateCourseReminders } from '../services/private-course/reminders'
+import { reportPendingLeads } from '../services/private-course/meta-capi'
 import {
   CalendlyApiError,
   type CalendlyScheduledEvent,
@@ -1938,6 +1939,8 @@ export const JOBS = [
   /* كلَّ ساعة: العتبةُ يومٌ وثلاثة، وساعاتُ الإرسال نهارُ عمّان. و`private`: مساحةُ صاحب المنصّة الخاصّة لا أثرَ لها
      في سجلّ الأكاديميّة (CLAUDE.md) — فلا يكتب `runJob` لها شيئا، وما فعلته يُقرأ في `/private` */
   { key: 'private_course_reminders', everyMs: HOUR, run: runPrivateCourseReminders, titleAr: 'تذكير من حجز الدورة الخاصة ولم يدفع', private: true },
+  /* كلَّ ساعة: الحجزُ يُبلَّغ لـMeta لحظتَه في الخلفيّة، وهذه تلحق ما سقط منه أو سبق ضبطَ الرمز (`meta-capi.ts`) */
+  { key: 'private_course_meta_leads', everyMs: HOUR, run: reportPendingLeads, titleAr: 'إبلاغ Meta بحجوز الدورة الخاصة التي فاتته', private: true },
 ] as const
 
 /** دورةٌ واحدةٌ لوظيفةٍ واحدة، بأثرها المسجَّل — لا عملَ صامت */

@@ -118,7 +118,7 @@ export default function RegisterForm() {
     }
     setSending(true)
     try {
-      const r = await apiPost<{ reference: string; updated: boolean; sectionTitle: string; payToken: string; hasProof: boolean; cardUrl: string | null; abroad: boolean; cardChosen: boolean; cardAuto: boolean; amountJod: number; pair: PayInfo['pair'] }>(
+      const r = await apiPost<{ reference: string; leadEventId: string; updated: boolean; sectionTitle: string; payToken: string; hasProof: boolean; cardUrl: string | null; abroad: boolean; cardChosen: boolean; cardAuto: boolean; amountJod: number; pair: PayInfo['pair'] }>(
         `/api/v1/public/private-courses/${AI_JOBS.slug}/registrations`,
         {
           fullName, email, phoneCountry: country, phone, sectionKey: section,
@@ -129,8 +129,8 @@ export default function RegisterForm() {
           website: hp.value,
         },
       )
-      /* الحجزُ هو الحدثُ الذي يُحسَّن عليه الإعلان — مرّةً لكلّ حجز */
-      trackPixel('Lead', { content_name: AI_JOBS.title, value: withFriend ? AI_JOBS.pair.priceUsd : AI_JOBS.priceUsd, currency: 'USD', num_items: withFriend ? 2 : 1 })
+      /* الحجزُ هو الحدثُ الذي يُحسَّن عليه الإعلان — مرّةً لكلّ حجز، وبمعرّف حدث الخادم نفسِه فلا يُعدّ مرّتين */
+      trackPixel('Lead', { content_name: AI_JOBS.title, value: withFriend ? AI_JOBS.pair.priceUsd : AI_JOBS.priceUsd, currency: 'USD', num_items: withFriend ? 2 : 1 }, { eventID: r.leadEventId })
       if (proof) trackPixel('AddPaymentInfo', { payment_method: 'cliq', value: r.amountJod, currency: 'JOD' })
       setReserved({
         token: r.payToken,

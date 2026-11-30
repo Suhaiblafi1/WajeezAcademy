@@ -11,7 +11,7 @@
 
    والأحداثُ ما يبني عليه الإعلانُ جمهورَه ويقيس نتيجتَه:
    · `PageView` عند فتح الصفحة.
-   · `Lead` حين يُحجز المقعد — وهو الحدثُ الذي يُحسَّن عليه الإعلان.
+   · `Lead` حين يُحجز المقعد — وهو الحدثُ الذي يُحسَّن عليه الإعلان. ويرسله الخادمُ أيضا بالمعرّف نفسِه (٣٠ نوفمبر ٢٠٢٦).
    · `InitiateCheckout` حين يفتح صفحةَ الدفع بالبطاقة، و`AddPaymentInfo` حين يرفع الإيصال.
    · `Contact` حين يضغط واتساب.
 
@@ -68,11 +68,13 @@ export function loadMetaPixel(opts: { quiet?: boolean } = {}): void {
 
 export type PixelEvent = 'PageView' | 'Lead' | 'InitiateCheckout' | 'AddPaymentInfo' | 'Contact'
 
-/** حدثٌ إلى البكسل — ولا يكسر شيئا إن لم يُحمَّل (مانعُ إعلانات، أو شبكةٌ تحجبه) */
-export function trackPixel(event: PixelEvent, params?: Record<string, unknown>): void {
+/** حدثٌ إلى البكسل — ولا يكسر شيئا إن لم يُحمَّل (مانعُ إعلانات، أو شبكةٌ تحجبه).
+    و`eventID` معرّفُ الحدث نفسُه الذي يرسله الخادم، فيعدّهما Meta حدثا واحدا (`meta-capi.ts`، ٣٠ نوفمبر ٢٠٢٦) */
+export function trackPixel(event: PixelEvent, params?: Record<string, unknown>, opts?: { eventID?: string }): void {
   try {
     if (typeof window === 'undefined' || !window.fbq) return
-    if (params) window.fbq('track', event, params)
+    if (opts?.eventID) window.fbq('track', event, params ?? {}, { eventID: opts.eventID })
+    else if (params) window.fbq('track', event, params)
     else window.fbq('track', event)
   } catch {
     /* البكسلُ قياسٌ لا شرط — لا يمنع حجزا ولا دفعا */
