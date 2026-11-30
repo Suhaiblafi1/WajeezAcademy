@@ -24,7 +24,7 @@ import {
 } from '../../services/private-course/mailer'
 import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS } from '../../../src/application/private-course/ai-jobs'
 import { dueReminder, runPrivateCourseReminders } from '../../services/private-course/reminders'
-import { setMetaSenderForTests } from '../../services/private-course/meta-capi'
+import { leadEventId, setMetaSenderForTests, settleMetaForTests } from '../../services/private-course/meta-capi'
 import { setCardPaymentsForTests } from '../../services/private-course/registration.service'
 import { createHash, createHmac } from 'node:crypto'
 import { runJob } from '../../worker/jobs'
@@ -1033,13 +1033,16 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
   }))
   afterAll(() => setMetaSenderForTests(null))
   const confirm = (id: string) => asOwner('POST', `/api/v1/private/registrations/${id}/confirm`, { sendMail: false })
-  const reg = (email: string, extra: Record<string, unknown> = {}) => {
+  const reg = async (email: string, extra: Record<string, unknown> = {}) => {
     ip += 1
-    return app.inject({
+    const res = await app.inject({
       method: 'POST', url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/registrations`, remoteAddress: `10.83.0.${ip}`,
       headers: { 'user-agent': 'Mozilla/5.0 (iPhone) MetaTest' },
       payload: { fullName: 'كريم يوسف حداد', email, phoneCountry: 'JO', phone: '0791112223', sectionKey: 'morning', ...extra },
     })
+    /* والحجزُ يُبلَّغ في الخلفيّة (⑯) — يُنتظر فلا يختلط بعدّ أحداث الشراء */
+    await settleMetaForTests()
+    return res
   }
 
   it('⚠️ بلا رمز لا يخرج شيء — والتأكيد يتم', async () => {
@@ -1101,6 +1104,7 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
         friend: { fullName: 'هبة سالم', email: 'meta-pair-friend@test.local', phoneCountry: 'JO', phone: '0793334446' },
       },
     })
+    await settleMetaForTests()
     const friend = await prisma.privateRegistration.findFirstOrThrow({ where: { email: 'meta-pair-friend@test.local' } })
     const before = calls.length
     await confirm(friend.id)
@@ -1132,6 +1136,82 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
     expect((await asOwner('POST', `/api/v1/private/courses/${AI_JOBS_SLUG}/meta/report-pending`)).json().sent).toBe(0)
     const friends = calls.flatMap((c) => c.body.data).filter((e) => e.user_data.em[0] === sha('meta-pair-friend@test.local'))
     expect(friends, 'أبلغ عن الصديق').toHaveLength(0)
+  })
+})
+
+/* ═══ ⑯ الحجزُ يُبلَّغ لـMeta من الخادم — `Lead` (٣٠ نوفمبر ٢٠٢٦) ═══
+   «نفّذ ١ و٢»: البكسلُ في المتصفّح يُحجب عند نحو ثلث الزوّار، فيرسل الخادمُ الحجزَ نفسَه بمعرّفٍ يرسله المتصفّحُ معه،
+   فيعدّهما Meta حجزا واحدا. ولا ينتظره الحاجز، وما سقط تلحقه وظيفةُ العامل — بلا أثرٍ في سجلّ الأكاديميّة. */
+describe('⑯ إبلاغ Meta بالحجز من الخادم', () => {
+  const TOKEN = 'EAAtestTokenForPrivateCourseConversionsApi1234567890'
+  type SentEvent = { event_name: string; event_id: string; event_time: number; user_data: Record<string, string[] | string>; custom_data: Record<string, unknown> }
+  const events: SentEvent[] = []
+  let fail = false
+  const sha = (v: string) => createHash('sha256').update(v).digest('hex')
+  const leadsFor = (email: string) => events.filter((e) => e.event_name === 'Lead' && e.user_data.em[0] === sha(email))
+  beforeAll(async () => {
+    setMetaSenderForTests(async (_url, body) => {
+      if (fail) return { ok: false, status: 400, text: JSON.stringify({ error: { message: 'Invalid OAuth access token' } }) }
+      events.push(...(body as { data: SentEvent[] }).data)
+      return { ok: true, status: 200, text: '{"events_received":1}' }
+    })
+    await asOwner('PUT', '/api/v1/private/meta', { token: TOKEN, testCode: '' })
+  })
+  afterAll(() => setMetaSenderForTests(null))
+  const reserve = async (email: string, extra: Record<string, unknown> = {}) => {
+    ip += 1
+    const res = await app.inject({
+      method: 'POST', url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/registrations`, remoteAddress: `10.84.0.${ip}`,
+      headers: { 'user-agent': 'Mozilla/5.0 (Android) LeadTest' },
+      payload: { fullName: 'ليث عمر', email, phoneCountry: 'JO', phone: '0795556667', sectionKey: 'morning', meta: { fbp: 'fb.1.1700000000000.555' }, ...extra },
+    })
+    await settleMetaForTests()
+    return res
+  }
+
+  it('⚠️ الحجز يرسل Lead بمعرف يعاد للمتصفح — مجزأ البريد، بقيمة الدورة، ومرة واحدة', async () => {
+    const res = await reserve('lead-one@test.local')
+    expect(res.statusCode, res.body).toBe(201)
+    const row = await prisma.privateRegistration.findFirstOrThrow({ where: { email: 'lead-one@test.local' } })
+    expect(res.json().leadEventId, 'المتصفح لا يعرف معرف حدث الخادم').toBe(leadEventId(row.id))
+    const [ev, ...more] = leadsFor('lead-one@test.local')
+    expect(more).toHaveLength(0)
+    expect(ev).toMatchObject({ event_name: 'Lead', event_id: leadEventId(row.id) })
+    expect(ev.user_data).toMatchObject({ fbp: 'fb.1.1700000000000.555', client_user_agent: 'Mozilla/5.0 (Android) LeadTest' })
+    expect(ev.custom_data).toMatchObject({ currency: 'USD', value: AI_JOBS.priceUsd, num_items: 1 })
+    expect(JSON.stringify(ev), 'البريد بنصه إلى Meta').not.toContain('lead-one@test.local')
+    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: row.id } })).metaLeadAt).not.toBeNull()
+
+    await reserve('lead-one@test.local')
+    expect(leadsFor('lead-one@test.local'), 'حجز ثان بالبريد نفسه أبلغ مرتين').toHaveLength(1)
+  })
+
+  it('⚠️ والاثنان حجز واحد باسم من يدفع بقيمة الاثنين', async () => {
+    await reserve('lead-pair@test.local', { friend: { fullName: 'رنا عمر', email: 'lead-pair-friend@test.local', phoneCountry: 'JO', phone: '0795556668' } })
+    const [ev, ...more] = leadsFor('lead-pair@test.local')
+    expect(more).toHaveLength(0)
+    expect(ev.custom_data).toMatchObject({ value: AI_JOBS.pair.priceUsd, num_items: 2 })
+    expect(leadsFor('lead-pair-friend@test.local'), 'حدث للصديق').toHaveLength(0)
+  })
+
+  it('⚠️ إخفاق Meta لا يمنع الحجز — وتلحقه وظيفة العامل بوقت حجزه، بلا أثر في سجل الأكاديمية', async () => {
+    fail = true
+    const res = await reserve('lead-late@test.local')
+    fail = false
+    expect(res.statusCode, res.body).toBe(201)
+    const row = await prisma.privateRegistration.findFirstOrThrow({ where: { email: 'lead-late@test.local' } })
+    expect(row.metaLeadAt).toBeNull()
+    expect(leadsFor('lead-late@test.local')).toHaveLength(0)
+
+    const out = await runJob(prisma, 'private_course_meta_leads')
+    expect(out.done, JSON.stringify(out)).toBeGreaterThan(0)
+    const [ev] = leadsFor('lead-late@test.local')
+    expect(ev.event_time, 'وقت الحدث وقت الحجز').toBe(Math.floor(row.createdAt.getTime() / 1000))
+    expect((await prisma.privateRegistration.findUniqueOrThrow({ where: { id: row.id } })).metaLeadAt).not.toBeNull()
+    expect(await prisma.auditEvent.count({ where: { action: 'worker.private_course_meta_leads' } }), 'أثر في سجل الأكاديمية').toBe(0)
+
+    await runJob(prisma, 'private_course_meta_leads')
+    expect(leadsFor('lead-late@test.local'), 'أبلغ مرتين').toHaveLength(1)
   })
 })
 

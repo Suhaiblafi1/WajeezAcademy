@@ -303,6 +303,8 @@ describe('⑧ بكسل Meta', () => {
 
   it('والحجز يرسل Lead، والإيصال AddPaymentInfo، والبطاقة InitiateCheckout، وواتساب Contact', () => {
     expect(read('src/pages/ai-jobs/RegisterForm.tsx')).toMatch(/trackPixel\('Lead'/)
+    /* وبمعرّف حدث الخادم نفسِه — وإلّا عدّ Meta الحجزَ مرّتين (٣٠ نوفمبر ٢٠٢٦) */
+    expect(read('src/pages/ai-jobs/RegisterForm.tsx'), 'Lead بلا معرف حدث الخادم').toMatch(/trackPixel\('Lead', \{[^}]*\}, \{ eventID: r\.leadEventId \}\)/)
     const step = read('src/pages/ai-jobs/PayStep.tsx')
     expect(step).toMatch(/trackPixel\('AddPaymentInfo'/)
     expect(step).toMatch(/trackPixel\('InitiateCheckout'/)
@@ -321,9 +323,14 @@ describe('⑧ بكسل Meta', () => {
       loadMetaPixel()
       loadMetaPixel()
       trackPixel('Lead', { value: 20 })
+      trackPixel('Lead', { value: 20 }, { eventID: 'ai-jobs-lead-x' })
       const fbq = (g.window as { fbq: { queue: unknown[][] } }).fbq
       expect(appended.map((e) => e.src)).toEqual(['https://connect.facebook.net/en_US/fbevents.js'])
-      expect(fbq.queue).toEqual([['init', META_PIXEL_ID], ['track', 'Lead', { value: 20 }]])
+      expect(fbq.queue).toEqual([
+        ['init', META_PIXEL_ID], ['track', 'Lead', { value: 20 }],
+        /* المعرّفُ رابعُ المعاملات كما يطلبه Meta، لا داخلَ القيم */
+        ['track', 'Lead', { value: 20 }, { eventID: 'ai-jobs-lead-x' }],
+      ])
     } finally {
       g.window = prev.window
       g.document = prev.document

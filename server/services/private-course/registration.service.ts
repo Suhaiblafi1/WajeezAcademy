@@ -28,7 +28,7 @@ import { gmailView, getGmailConfig, sendPrivateMail } from './mailer'
 import { confirmationHtml, confirmationIcs, confirmationSubject, confirmationText } from './confirmation-mail'
 import { stripeAutoReady, stripeView } from './stripe-config'
 import { recordingHtml, recordingSubject, recordingText } from './recording-mail'
-import { metaView, reportPurchase } from './meta-capi'
+import { leadEventId, metaView, reportLeadInBackground, reportPurchase } from './meta-capi'
 
 export type RegistrationStatus = 'pending' | 'confirmed' | 'rejected'
 
@@ -339,8 +339,12 @@ export async function registerPublic(prisma: PrismaClient, slug: string, input: 
       }
     }
     const partner = await partnerOf(prisma, row)
+    /* ويُبلَّغ Meta بالحجز من الخادم — في الخلفيّة، فلا ينتظره الحاجز (`meta-capi.ts`، ٣٠ نوفمبر ٢٠٢٦) */
+    reportLeadInBackground(prisma, row.id)
     return {
       reference: reference(row.id),
+      /** يرسله المتصفّحُ مع بكسل `Lead` — فيعدّ Meta الحدثين حجزا واحدا */
+      leadEventId: leadEventId(row.id),
       updated: Boolean(existing),
       sectionTitle: section.title,
       payToken: row.payToken,

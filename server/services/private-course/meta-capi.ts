@@ -12,6 +12,12 @@
    - **المفتاح**: «رمز الوصول» من Events Manager يُلصق في `/private` ويُختم كمفتاح Gmail، والبيئةُ تغلبه
      (`PRIVATE_META_TOKEN`). ولا يخرج حدثٌ من بيئةٍ لا ترسل (`liveMailAllowed`) — كالبريد تماما.
 
+   ═══ والحجزُ أيضا من الخادم — `Lead` (٣٠ نوفمبر ٢٠٢٦) ═══
+   قرارُ صاحب المنصّة (اقتراحُ «٢»): «نفّذ ١ و٢». البكسلُ في المتصفّح يقول لـMeta من حجز، ومتصفّحاتُ iPhone ومانعو الإعلانات
+   يحجبون نحو ثلثه — فيتعلّم الإعلانُ من أقلّ ممّن حجز ويغلو الحجز. فيُرسل الخادمُ الحدثَ نفسَه حين يُحجز المقعد، بمعرّفٍ
+   يرسله المتصفّحُ معه (`leadEventId`) فيعدّهما Meta حجزا واحدا. ولا ينتظره الحجز: يخرج في الخلفيّة، وما سقط تلحقه
+   وظيفةُ العامل كلَّ ساعة (`reportPendingLeads`) ما دام عمرُه دون ستّة أيّام. ومرّةً واحدةً لكلّ حجز (`metaLeadAt`).
+
    ولا يمرّ بأثر الأكاديميّة ولا بتكاملاتها: المساحةُ الخاصّة منفصلة (CLAUDE.md). */
 
 import { createHash } from 'node:crypto'
@@ -19,7 +25,7 @@ import type { Prisma, PrismaClient, PrivateRegistration } from '@prisma/client'
 import { AuthError } from '../auth.service'
 import { publicSiteUrl } from '../site-url'
 import { liveMailAllowed } from '../../../src/application/notifications/mail-gate'
-import { AI_JOBS, META_PIXEL_ID } from '../../../src/application/private-course/ai-jobs'
+import { AI_JOBS, AI_JOBS_SLUG, META_PIXEL_ID } from '../../../src/application/private-course/ai-jobs'
 import { openSecret, sealSecret } from './mailer'
 
 const PROVIDER = 'private_meta'
@@ -101,17 +107,31 @@ interface MetaClick { fbp?: string; fbc?: string; ua?: string; ip?: string }
 
 const SIX_DAYS = 6 * 24 * 3_600_000
 
+/** معرّفُ حدث الحجز — يرسله المتصفّحُ مع بكسله والخادمُ مع حدثه، فيُعدّان حجزا واحدا */
+export function leadEventId(id: string): string {
+  return `ai-jobs-lead-${id}`
+}
+
 /** حدثُ الشراء لحجزٍ مؤكَّد — وما لا يُعرف لا يُرسل */
 export function purchaseEvent(r: PrivateRegistration, now: Date) {
+  /* Meta يردّ ما مضى عليه أكثرُ من سبعة أيّام — فالأقدمُ يُرسل بوقت إرساله */
+  const at = r.confirmedAt && now.getTime() - r.confirmedAt.getTime() < SIX_DAYS ? r.confirmedAt : now
+  return metaEvent(r, 'Purchase', at, `ai-jobs-purchase-${r.id}`)
+}
+
+/** حدثُ الحجز — بقيمة ما سيُدفع: ٢٠، أو ٢٨ للاثنين. ووقتُه وقتُ الحجز */
+export function leadEvent(r: PrivateRegistration, at: Date) {
+  return metaEvent(r, 'Lead', at, leadEventId(r.id))
+}
+
+function metaEvent(r: PrivateRegistration, name: 'Purchase' | 'Lead', at: Date, eventId: string) {
   const click = (r.metaClick ?? {}) as MetaClick
   const names = r.fullName.trim().toLowerCase().split(/\s+/)
   const pair = r.pairRole === 'lead'
-  /* Meta يردّ ما مضى عليه أكثرُ من سبعة أيّام — فالأقدمُ يُرسل بوقت إرساله */
-  const at = r.confirmedAt && now.getTime() - r.confirmedAt.getTime() < SIX_DAYS ? r.confirmedAt : now
   return {
-    event_name: 'Purchase',
+    event_name: name,
     event_time: Math.floor(at.getTime() / 1000),
-    event_id: `ai-jobs-purchase-${r.id}`,
+    event_id: eventId,
     /* حدثُ الموقع يلزمه متصفّحُ صاحبه — ومن حجز قبل حفظه يُرسل «غيرَ ذلك» */
     action_source: click.ua ? 'website' : 'other',
     event_source_url: `${publicSiteUrl()}/ai-jobs`,
@@ -168,18 +188,13 @@ function readable(status: number, text: string): string {
 
 export type PurchaseReport = { sent: true } | { sent: false; reason: string }
 
-/** يُبلغ Meta بشراء حجزٍ مؤكَّد — مرّةً واحدة، ولا يرمي: ما سقط يُكتب في `metaError` */
-export async function reportPurchase(prisma: PrismaClient, id: string, now = new Date()): Promise<PurchaseReport> {
-  const r = await prisma.privateRegistration.findUnique({ where: { id } })
-  if (!r || r.status !== 'confirmed') return { sent: false, reason: 'not_confirmed' }
-  /* الاثنان حدثٌ واحدٌ باسم من دفع — صديقُه لم يشترِ */
-  if (r.pairRole === 'friend') return { sent: false, reason: 'friend' }
-  if (r.metaSentAt) return { sent: false, reason: 'already' }
+/** يرسل حدثا واحدا — ويكتب آخرَ إرسالٍ أو آخرَ خطأٍ في إعداد Meta. يعيد الخطأ أو `null` */
+async function sendEvent(prisma: PrismaClient, event: ReturnType<typeof metaEvent>, now: Date): Promise<{ skipped: string } | { error: string | null }> {
   const { token, testCode } = await metaToken(prisma)
-  if (!token) return { sent: false, reason: 'no_token' }
-  if (sender === httpSender && !liveMailAllowed()) return { sent: false, reason: 'not_live' }
+  if (!token) return { skipped: 'no_token' }
+  if (sender === httpSender && !liveMailAllowed()) return { skipped: 'not_live' }
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${META_PIXEL_ID}/events`
-  const body = { data: [purchaseEvent(r, now)], access_token: token, ...(testCode ? { test_event_code: testCode } : {}) }
+  const body = { data: [event], access_token: token, ...(testCode ? { test_event_code: testCode } : {}) }
   let error: string | null = null
   try {
     const res = await sender(url, body)
@@ -188,14 +203,89 @@ export async function reportPurchase(prisma: PrismaClient, id: string, now = new
     error = `تعذر الوصول إلى Meta: ${e instanceof Error ? e.message : String(e)}`
   }
   const c = await stored(prisma)
-  if (error) {
-    await prisma.privateRegistration.update({ where: { id }, data: { metaError: error } })
-    await write(prisma, { ...c, lastError: error })
-    return { sent: false, reason: error }
+  await write(prisma, error ? { ...c, lastError: error } : { ...c, lastSentAt: now.toISOString(), lastError: undefined })
+  return { error }
+}
+
+/** يُبلغ Meta بشراء حجزٍ مؤكَّد — مرّةً واحدة، ولا يرمي: ما سقط يُكتب في `metaError` */
+export async function reportPurchase(prisma: PrismaClient, id: string, now = new Date()): Promise<PurchaseReport> {
+  const r = await prisma.privateRegistration.findUnique({ where: { id } })
+  if (!r || r.status !== 'confirmed') return { sent: false, reason: 'not_confirmed' }
+  /* الاثنان حدثٌ واحدٌ باسم من دفع — صديقُه لم يشترِ */
+  if (r.pairRole === 'friend') return { sent: false, reason: 'friend' }
+  if (r.metaSentAt) return { sent: false, reason: 'already' }
+  const out = await sendEvent(prisma, purchaseEvent(r, now), now)
+  if ('skipped' in out) return { sent: false, reason: out.skipped }
+  if (out.error) {
+    await prisma.privateRegistration.update({ where: { id }, data: { metaError: out.error } })
+    return { sent: false, reason: out.error }
   }
   await prisma.privateRegistration.update({ where: { id }, data: { metaSentAt: now, metaError: null } })
-  await write(prisma, { ...c, lastSentAt: now.toISOString(), lastError: undefined })
   return { sent: true }
+}
+
+/* ── الحجز — `Lead` من الخادم (٣٠ نوفمبر ٢٠٢٦) ── */
+
+/** يُبلغ Meta بحجزٍ — مرّةً واحدةً لكلّ حجز، ولا يرمي. `at` وقتُ الحجز: الآنَ حين يُحجز، ووقتُ إنشائه حين يلحقه العامل */
+export async function reportLead(prisma: PrismaClient, id: string, at = new Date()): Promise<PurchaseReport> {
+  const r = await prisma.privateRegistration.findUnique({ where: { id } })
+  if (!r) return { sent: false, reason: 'missing' }
+  /* الاثنان حجزٌ واحدٌ باسم من يدفع — كالشراء */
+  if (r.pairRole === 'friend') return { sent: false, reason: 'friend' }
+  if (r.metaLeadAt) return { sent: false, reason: 'already' }
+  const now = new Date()
+  if (now.getTime() - at.getTime() >= SIX_DAYS) return { sent: false, reason: 'too_old' }
+  const out = await sendEvent(prisma, leadEvent(r, at), now)
+  if ('skipped' in out) return { sent: false, reason: out.skipped }
+  if (out.error) return { sent: false, reason: out.error }
+  await prisma.privateRegistration.update({ where: { id }, data: { metaLeadAt: now } })
+  return { sent: true }
+}
+
+const inflight = new Set<Promise<unknown>>()
+
+/** يُبلغ بالحجز في الخلفيّة — فلا ينتظر الحاجزُ ردَّ Meta. وما سقط يلحقه العامل */
+export function reportLeadInBackground(prisma: PrismaClient, id: string): void {
+  const p: Promise<unknown> = reportLead(prisma, id).catch(() => undefined).finally(() => inflight.delete(p))
+  inflight.add(p)
+}
+
+/** للاختبار وحدَه: ينتظر ما خرج في الخلفيّة */
+export async function settleMetaForTests(): Promise<void> {
+  while (inflight.size) await Promise.all([...inflight])
+}
+
+export interface MetaLeadsResult {
+  job: string
+  summaryAr: string
+  done: number
+  failed: number
+  ms: number
+}
+
+/** وظيفةُ العامل كلَّ ساعة: حجوزٌ لم يُبلَّغ عنها — سقط إبلاغُها أو سبقت ضبطَ الرمز — ما دامت دون ستّة أيّام.
+    تقف عند أوّل إخفاق: رمزٌ خاطئٌ لا يُجرَّب خمسين مرّة */
+export async function reportPendingLeads(prisma: PrismaClient, now = new Date()): Promise<MetaLeadsResult> {
+  const started = Date.now()
+  const out = (summaryAr: string, done = 0, failed = 0): MetaLeadsResult =>
+    ({ job: 'private_course_meta_leads', summaryAr, done, failed, ms: Date.now() - started })
+  const rows = await prisma.privateRegistration.findMany({
+    where: {
+      courseSlug: AI_JOBS_SLUG, metaLeadAt: null, createdAt: { gt: new Date(now.getTime() - SIX_DAYS) },
+      AND: [{ OR: [{ pairRole: null }, { pairRole: 'lead' }] }],
+    },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+  })
+  if (!rows.length) return out('لا أحد')
+  let done = 0
+  for (const r of rows) {
+    const report = await reportLead(prisma, r.id, r.createdAt)
+    if (report.sent) { done += 1; continue }
+    if (report.reason === 'no_token' || report.reason === 'not_live') return out(`${rows.length} بانتظار رمز Meta`, done)
+    return out(`أبلغ ${done} — وتعذر: ${report.reason}`, done, 1)
+  }
+  return out(`أبلغ ${done}`, done)
 }
 
 /** المؤكَّدون الذين لم يُبلَّغ عنهم — قبل ضبط الرمز، أو سقط إبلاغُهم. يقف عند أوّل إخفاق: رمزٌ خاطئٌ لا يُجرَّب خمسين مرّة */
