@@ -19,6 +19,7 @@ import { CohortMoneyLine, VerdictChip, type CohortMoneyView } from "./CohortMone
 import CancelCohortBox from "./CancelCohortBox";
 import PostponeMonthBox from "./PostponeMonthBox";
 import SeasonChoiceBox from "./SeasonChoiceBox";
+import FutureCohortCancelBox from "./FutureCohortCancelBox";
 
 interface UpcomingRow {
   id: string; title: string; courseTitle: string; status: string; firstAt: string; capacity: number | null;
@@ -56,6 +57,7 @@ export default function UpcomingCohorts({ onOpen, onChanged, onFlash }: {
     <div className="space-y-3">
       {/* سؤالُ مدرّبي الموسم الجاري عن موسم شعبهم — الربيع أو موسمٌ لاحق أو الإلغاء (٢١ نوفمبر ٢٠٢٦) */}
       <SeasonChoiceBox onChanged={() => { load(); onChanged(); }} onFlash={onFlash} />
+      <FutureCohortCancelBox onChanged={() => { load(); onChanged(); }} onFlash={onFlash} />
       {/* تأجيلُ شعب شهرٍ كاملٍ بموافقة مدرّبيها — أو تتوقّف (٢٤ أكتوبر ٢٠٢٦) */}
       <PostponeMonthBox onChanged={() => { load(); onChanged(); }} onFlash={onFlash} />
       <Panel className="flex flex-wrap items-center justify-between gap-3">
