@@ -28,6 +28,8 @@ import { DeadlinesService } from '../../services/deadlines.service'
 import { CohortMessageService } from '../../services/cohort-message.service'
 import { CohortMoveService } from '../../services/cohort-move.service'
 import { CohortPostponeService } from '../../services/cohort-postpone.service'
+import { FutureCohortCancelService } from '../../services/future-cohort-cancel.service'
+import { FUTURE_CANCEL_REASON_MAX } from '../../../src/application/trainer/future-cohort-cancel'
 import { TRAINING_SEASON_VALUES } from '../../../src/application/trainer/application-options'
 import { CohortPlanService, TRAINER_EDITABLE_COHORT_FIELDS } from '../../services/cohort-plan.service'
 import { PLAN_MAX, PLAN_TITLE_MIN } from '../../../src/application/trainer/plan-limits'
@@ -144,6 +146,7 @@ export function registerLearningPortalRoutes(app: FastifyInstance, prisma: Prism
   const messages = new CohortMessageService(prisma)
   const moves = new CohortMoveService(prisma)
   const postpones = new CohortPostponeService(prisma)
+  const futureCancel = new FutureCohortCancelService(prisma)
   const assessments = new AssessmentService(prisma)
   const progress = new ProgressService(prisma)
   const certificates = new CertificateService(prisma)
@@ -1301,6 +1304,23 @@ export function registerLearningPortalRoutes(app: FastifyInstance, prisma: Prism
     preHandler: requirePermission('cohort.manage'),
     schema: { tags: ['admin-cohorts'], summary: 'معاينة رسالة سؤال الموسم لأول مدرب في الاختيار — لا يرسل شيء' },
   }, async (req) => postpones.seasonMailPreview(seasonSendBody.parse(req.body)))
+
+  /* إلغاءُ شعب المواسم القادمة دفعةً واحدة — يعاين ثمّ يلغي بالسبب الذي يصل المدرّب (١ ديسمبر ٢٠٢٦، `future-cohort-cancel.ts`) */
+  app.get('/api/admin/future-cohorts/preview', {
+    preHandler: requirePermission('cohort.manage'),
+    schema: { tags: ['admin-cohorts'], summary: 'الشعب المنشورة للمواسم القادمة التي لم تبدأ — لا يلغى شيء' },
+  }, async () => futureCancel.preview())
+
+  app.post('/api/admin/future-cohorts/cancel', {
+    preHandler: requirePermission('cohort.manage'),
+    schema: { tags: ['admin-cohorts'], summary: 'إلغاء الشعب المختارة للمواسم القادمة بسبب يصل كل مدرب' },
+  }, async (req) => {
+    const body = z.object({
+      cohortIds: z.array(z.string().uuid()).min(1).max(500),
+      reasonAr: z.string().min(1).max(FUTURE_CANCEL_REASON_MAX),
+    }).parse(req.body)
+    return futureCancel.cancel(req.auth!.userId, body)
+  })
 
   app.get('/api/admin/cohort-season-choices', {
     preHandler: requirePermission('cohort.manage'),
