@@ -226,6 +226,8 @@ export default function RegisterForm() {
       </fieldset>
       )}
 
+      {/* «سجّل مع صديق» مغلقٌ منذ السعر الجديد (٣ ديسمبر ٢٠٢٦) — `AI_JOBS.pairOpen` */}
+      {AI_JOBS.pairOpen && (<>
       <label className={`aij-pair${withFriend ? ' on' : ''}`}>
         <input type="checkbox" checked={withFriend} onChange={(e) => setWithFriend(e.target.checked)} />
         <span>
@@ -260,9 +262,10 @@ export default function RegisterForm() {
           </div>
         </div>
       )}
+      </>)}
 
       <div className="aij-cliq" style={{ marginTop: 18 }}>
-        <small>الدفع: {amountJod} دينار{withFriend ? ' عنك وعن صديقك' : ''} عبر CliQ إلى الاسم المستعار <b dir="ltr">{AI_JOBS.cliqAlias}</b>{state?.card ? <> — أو <bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> بالبطاقة من خارج الأردن بعد الحجز</> : null}</small>
+        <small>الدفع: {amountJod} دينار{withFriend ? ' عنك وعن صديقك' : ''}، أو ما نتفق عليه إن طلبت خصما، عبر CliQ إلى الاسم المستعار <b dir="ltr">{AI_JOBS.cliqAlias}</b>{state?.card ? <> — أو <bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> بالبطاقة من خارج الأردن بعد الحجز</> : null}</small>
       </div>
       {/* CliQ داخل الأردن وحدَه — فمن اختار مفتاحَ دولةٍ غيرِها يُدعى إلى واتساب لترتيب الدفع (٢١ نوفمبر ٢٠٢٦) */}
       {country !== 'JO' && !state?.card && <AbroadPay country={COUNTRIES_SORTED.find((c) => c.iso2 === country)?.ar} />}

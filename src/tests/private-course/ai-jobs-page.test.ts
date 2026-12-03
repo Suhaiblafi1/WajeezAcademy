@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { normalizePhone } from '@/application/private-course/phone'
 import { renderAiJobsPage } from '@/application/private-course/landing-seo'
-import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SEO, abroadPayMessage, priceJodFor, shareInviteText } from '@/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SEO, PRICE_BEFORE, abroadPayMessage, priceJodFor, shareInviteText, singlePriceAt } from '@/application/private-course/ai-jobs'
 import { ABROAD_FAQ, CARD_FAQ, FAQS, faqsFor } from '@/pages/ai-jobs/content'
 import { readSource } from '@/application/private-course/source'
 import { allSections } from '@/pages/admin/nav-map'
@@ -58,14 +58,14 @@ describe('② معاينة الرابط', () => {
   it('عنوان الدورة وصورة منشورها — بلا ذيل اسم الأكاديمية', () => {
     expect(html).toContain(`<title>${AI_JOBS_SEO.title}</title>`)
     expect(html).toContain(`<meta property="og:title" content="${AI_JOBS_SEO.title}" />`)
-    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v4.jpg" />')
+    expect(html).toContain('<meta property="og:image" content="https://www.wajeezacademy.com/campaigns/ai-jobs/og-v5.jpg" />')
     expect(html).not.toMatch(/<title>[^<]*أكاديمية وجيز/)
     expect(html).toContain('<link rel="canonical" href="https://www.wajeezacademy.com/ai-jobs" />')
   })
 
   it('والصورتان في المستودع', () => {
     const files = readdirSync(join(process.cwd(), 'public/campaigns/ai-jobs'))
-    expect(files.sort()).toEqual(['og-v4.jpg', 'suhaib.jpg'])
+    expect(files.sort()).toEqual(['og-v5.jpg', 'suhaib.jpg'])
   })
 
   it('وليست في صفحات الأكاديمية العامة ولا خريطة موقعها', () => {
@@ -349,18 +349,17 @@ describe('⑩ شخصان بسعر، والتسجيل، وكعكتا البكسل
   const form = read('src/pages/ai-jobs/RegisterForm.tsx')
   const page = read('src/pages/ai-jobs/AiJobs.tsx')
 
-  it('⚠️ «٧» 20 دينارا للاثنين بدل 28 — وحقول الصديق لا تظهر ولا ترسل إلا باختياره', () => {
+  it('⚠️ «٧» أُوقف مع السعر الجديد (٣ ديسمبر ٢٠٢٦) — يبقى سعره لمن حجز اثنين قبله، ولا تظهر خانته ولا ملاحظته', () => {
+    expect(AI_JOBS.pairOpen).toBe(false)
     expect(AI_JOBS.pair.priceJod).toBe(20)
-    expect(AI_JOBS.priceJod * 2).toBe(28)
     expect(priceJodFor(true)).toBe(20)
-    expect(priceJodFor(false)).toBe(14)
-    expect(form).toMatch(/<label className=\{`aij-pair\$\{withFriend/)
+    expect(priceJodFor(false)).toBe(AI_JOBS.priceJod)
+    expect(form).toMatch(/\{AI_JOBS\.pairOpen && \(<>\s*<label className=\{`aij-pair\$\{withFriend/)
     expect(form).toMatch(/\{withFriend && \(\s*<div className="aij-friend">/)
     expect(form).toMatch(/\.\.\.\(withFriend \? \{ friend: \{/)
     expect(form).toMatch(/الدفع: \{amountJod\} دينار/)
-    const pairFaq = FAQS.find((f) => f.q.includes('لشخصين'))
-    expect(pairFaq?.a).toContain(`${AI_JOBS.pair.priceJod} دينار للاثنين بدل ${AI_JOBS.priceJod * 2}`)
-    expect(page).toMatch(/<p className="aij-pair-note">[\s\S]*?AI_JOBS\.pair\.priceJod/)
+    expect(FAQS.some((f) => f.q.includes('لشخصين')), 'سؤال السعر لشخصين').toBe(false)
+    expect(page, 'ملاحظة سعر الاثنين').not.toMatch(/AI_JOBS\.pair\.priceJod/)
   })
 
   it('⚠️ «٨» التسجيل لمن لا يستطيع الحضور — في الأسئلة وتحت الشعب', () => {
@@ -401,8 +400,10 @@ describe('⑪ بلا 100$ مشطوبة ولا خصم', () => {
     const page = code(read('src/pages/ai-jobs/AiJobs.tsx'))
     expect(page, 'سعر مشطوب').not.toMatch(/<s[\s>]/)
     expect(page, '«وفّر»').not.toMatch(/وفّر/)
-    expect(page, 'خصم أو نسبته').not.toMatch(/خصم|\d+%/)
-    expect(page).toMatch(/className="aij-bar-price"><bdi dir="ltr">\{AI_JOBS\.priceUsd\}\$<\/bdi> فقط/)
+    /* الخصمُ يُطلب على واتساب منذ ٣ ديسمبر ٢٠٢٦ (⑬) — فلا نسبةَ مئويّة، ولا «خصمَ» يُكتب إلا ما يطلبه صاحبه */
+    expect(page, 'نسبة خصم').not.toMatch(/\d+%/)
+    expect(page.replace(/إن طلبت خصما/g, ''), 'خصم معلن').not.toMatch(/خصم/)
+    expect(page).toMatch(/className="aij-bar-price"><bdi dir="ltr">\{AI_JOBS\.priceUsd\}\$<\/bdi><\/span>/)
     expect(page).toMatch(/<b>\{AI_JOBS\.priceUsd\}\$<\/b>/)
     expect('listPriceUsd' in AI_JOBS, 'عاد «السعر قبل» إلى الثوابت').toBe(false)
   })
@@ -419,6 +420,37 @@ describe('⑪ بلا 100$ مشطوبة ولا خصم', () => {
     expect(AI_JOBS_SEO.description).toContain(`${AI_JOBS.priceUsd}$`)
     expect(shareInviteText('https://x.test')).not.toMatch(/بدل|100\$/)
     expect(code(read('server/services/private-course/reminder-mail.ts'))).not.toMatch(/<s[\s>]|listPrice/)
+  })
+})
+
+/* ═══ ⑬ 150$ والخصمُ بالتواصل (٣ ديسمبر ٢٠٢٦) ═══
+   قرارُ صاحب المنصّة: «اجعل السعر ١٥٠ دولار.. وامنحهم فرصة التواصل معي لمعرفة أحقّيّة الخصومات». فالسعرُ ١٥٠$ (١٠٦ دنانير)
+   بلا «فقط»، وقرب كلّ سعرٍ سطرٌ يفتح واتساب برسالةٍ جاهزة ويُبلغ Meta بـ`Contact`. ومن حجز قبل القرار يبقى على ١٤ دينارا. */
+describe('⑬ 150$ والخصم على واتساب', () => {
+  const page = read('src/pages/ai-jobs/AiJobs.tsx')
+  const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+
+  it('⚠️ السعر 150$ (106 دينار) — بلا «فقط» بعده في أي موضع', () => {
+    expect(AI_JOBS.priceUsd).toBe(150)
+    expect(AI_JOBS.priceJod).toBe(106)
+    /* «فقط» تبقى في غير السعر («تركّز على المقابلات فقط») — فالفحصُ على مجاورتها للسعر */
+    expect(code(page), '«فقط» بعد السعر').not.toMatch(/\{AI_JOBS\.price(?:Usd|Jod)\}[^{}\n]{0,40}فقط|فقط\s*<br \/>\s*=\s*\{AI_JOBS\.priceJod\}/)
+    expect(AI_JOBS_SEO.description).toContain('150$ (106 دينار)')
+  })
+
+  it('⚠️ سطر الخصم قرب كل سعر — يفتح واتساب برسالة جاهزة ويبلغ Meta بـContact', () => {
+    expect(page).toMatch(/function Discount[\s\S]*?whatsappLink\(AI_JOBS\.whatsapp, DISCOUNT_MESSAGE\)[\s\S]*?trackPixel\('Contact', \{ content_name: 'discount' \}\)[\s\S]*?\{DISCOUNT_LINE\}/)
+    expect((code(page).match(/<Discount \/>/g) ?? []).length, 'مواضع السطر').toBeGreaterThanOrEqual(4)
+    expect(FAQS.find((f) => f.q === 'هل يوجد خصم؟')?.a).toMatch(/واتساب/)
+    expect(FAQS.find((f) => f.q === 'كيف أدفع؟')?.a).toContain(`${AI_JOBS.priceJod} دينار، أو ما نتفق عليه إن طلبت خصما`)
+  })
+
+  it('⚠️ من حجز قبل 3 ديسمبر يبقى على 14 دينارا (20$)، ومن بعده 106', () => {
+    expect(PRICE_BEFORE).toMatchObject({ priceJod: 14, priceUsd: 20 })
+    expect(singlePriceAt(new Date('2026-11-27T10:00:00.000Z'))).toEqual({ jod: 14, usd: 20 })
+    expect(singlePriceAt(new Date('2026-12-02T23:59:59.000Z'))).toEqual({ jod: 14, usd: 20 })
+    expect(singlePriceAt(new Date('2026-12-03T00:00:00.000Z'))).toEqual({ jod: 106, usd: 150 })
+    expect(singlePriceAt(new Date('2026-12-20T10:00:00.000Z'))).toEqual({ jod: 106, usd: 150 })
   })
 })
 

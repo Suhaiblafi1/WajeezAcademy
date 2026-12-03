@@ -188,7 +188,7 @@ export default function PayStep({ token, info, fresh = false, onChange }: {
           <label className={`aij-choice${method === 'cliq' ? ' on' : ''}`}>
             <input type="radio" name="pay-method" checked={method === 'cliq'} onChange={() => setMethod('cliq')} />
             <b>CliQ</b>
-            <span>داخل الأردن · {AI_JOBS.priceJod} دينار</span>
+            <span>داخل الأردن · {info.amountJod} دينار</span>
           </label>
           <label className={`aij-choice${method === 'card' ? ' on' : ''}`}>
             <input type="radio" name="pay-method" checked={method === 'card'} onChange={() => setMethod('card')} />

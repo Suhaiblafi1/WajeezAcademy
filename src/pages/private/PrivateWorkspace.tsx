@@ -1034,7 +1034,9 @@ export default function PrivateWorkspace() {
     )
   }
 
-  const income = counts.confirmed * data.course.priceJod
+  /* ما يحوّله كلُّ مؤكَّدٍ بسعر يومِ حجزه — ١٤ لمن حجز قبل ١٥٠$، و٢٠ عن اثنين، و١٠٦ بعده (٣ ديسمبر ٢٠٢٦).
+     والخصمُ المتّفقُ عليه على واتساب لا تعرفه اللوحة */
+  const income = regs.filter((r) => r.status === 'confirmed').reduce((sum, r) => sum + r.amountJod, 0)
   const tabs: { key: Filter; label: string; n: number }[] = [
     { key: 'review', label: 'قيد المراجعة', n: counts.review },
     { key: 'unpaid', label: 'بانتظار الدفع', n: counts.unpaid },

@@ -22,10 +22,10 @@ import { buildApp } from '../../http/app'
 import {
   PRIVATE_SENDER_EMAIL, setPrivateMailSenderForTests, type GmailConfig, type PrivateMail,
 } from '../../services/private-course/mailer'
-import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS } from '../../../src/application/private-course/ai-jobs'
+import { ABROAD_PAY_LINE, AI_JOBS, AI_JOBS_SLUG, CLAUDE_LINKS, DISCOUNT_LINE } from '../../../src/application/private-course/ai-jobs'
 import { dueReminder, runPrivateCourseReminders } from '../../services/private-course/reminders'
 import { leadEventId, setMetaSenderForTests, settleMetaForTests } from '../../services/private-course/meta-capi'
-import { setCardPaymentsForTests } from '../../services/private-course/registration.service'
+import { amountJodOf, setCardPaymentsForTests, setPairOpenForTests } from '../../services/private-course/registration.service'
 import { createHash, createHmac } from 'node:crypto'
 import { runJob } from '../../worker/jobs'
 import { dueSignupReminder, runSignupReminders } from '../../services/private-course/remind-me.service'
@@ -686,7 +686,7 @@ describe('⑨ Stripe يؤكد دفع البطاقة', () => {
     `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`
   const event = (session: Record<string, unknown>, type = 'checkout.session.completed') => JSON.stringify({
     id: `evt_${++k}`, type,
-    data: { object: { object: 'checkout.session', id: `cs_test_${k}`, payment_status: 'paid', amount_total: 2000, currency: 'usd', payment_intent: `pi_test_${k}`, ...session } },
+    data: { object: { object: 'checkout.session', id: `cs_test_${k}`, payment_status: 'paid', amount_total: AI_JOBS.priceUsd * 100, currency: 'usd', payment_intent: `pi_test_${k}`, ...session } },
   })
   const post = (body: string, signature = sign(body)) => app.inject({
     method: 'POST', url: HOOK, payload: body, headers: { 'content-type': 'application/json', 'stripe-signature': signature },
@@ -737,7 +737,7 @@ describe('⑨ Stripe يؤكد دفع البطاقة', () => {
     expect(res.statusCode, res.body).toBe(200)
     expect(res.json()).toMatchObject({ action: 'confirmed', reference: ref(r.id) })
     const row = await prisma.privateRegistration.findUniqueOrThrow({ where: { id: r.id } })
-    expect(row).toMatchObject({ status: 'confirmed', payMethod: 'card', cardAmount: 2000, cardCurrency: 'USD' })
+    expect(row).toMatchObject({ status: 'confirmed', payMethod: 'card', cardAmount: AI_JOBS.priceUsd * 100, cardCurrency: 'USD' })
     expect(row.cardPaidAt).not.toBeNull()
     expect(row.mailSentAt, 'تأكد بلا بريد').not.toBeNull()
     const mails = sent.filter((x) => x.mail.to === 'stripe-early@test.local')
@@ -774,6 +774,18 @@ describe('⑨ Stripe يؤكد دفع البطاقة', () => {
     expect(dueReminder(row, new Date('2026-11-25T09:00:00.000Z')), 'ذكر من دفع').toBeNull()
     const o = (await asOwner('GET', `/api/v1/private/courses/${AI_JOBS_SLUG}`)).json()
     expect(o.registrations.find((x: { email: string }) => x.email === 'stripe-held@test.local')).toMatchObject({ cardAmount: 1000, cardCurrency: 'USD' })
+  })
+
+  it('⚠️ من حجز قبل 150$ يكفيه سعره يومها: 20$ تؤكد حجزه بالمرجع وبالبريد — و20$ لحجز بعده تبقى للمراجعة', async () => {
+    const old = await pending('stripe-old-price@test.local', { createdAt: new Date('2026-11-27T10:00:00.000Z') })
+    expect((await post(event({ client_reference_id: ref(old.id), amount_total: 2000 }))).json().action).toBe('confirmed')
+    const oldByMail = await pending('stripe-old-mail@test.local', { createdAt: new Date('2026-11-27T10:00:00.000Z') })
+    expect((await post(event({ customer_details: { email: 'stripe-old-mail@test.local' }, amount_total: 2000 }))).json())
+      .toMatchObject({ action: 'confirmed', reference: ref(oldByMail.id) })
+    const late = await pending('stripe-new-price@test.local', { createdAt: new Date('2026-12-04T10:00:00.000Z') })
+    expect((await post(event({ client_reference_id: ref(late.id), amount_total: 2000 }))).json().action).toBe('held')
+    expect((await post(event({ customer_details: { email: 'stripe-new-price@test.local' }, amount_total: 2000 }))).json().action, 'بريد وحده بسعر قديم')
+      .toBe('unmatched')
   })
 
   it('⚠️ دفعة ثانية لحجز مدفوع تظهر في القائمة — وترفع منها بعد المطابقة', async () => {
@@ -881,6 +893,9 @@ describe('⑪ من خارج الأردن في التذكير', () => {
    «نفّذ ٧ ولكن شخصين يكون السعر ٢٠ لأن السعر الأصلي ١٤». الحاجزُ يكتب صديقَه، فيُحجز لهما في الشعبة نفسِها، ويدفع ٢٠
    دينارا عنهما — وما يقع على أحدهما يقع على الآخر. */
 describe('⑫ شخصان بسعر', () => {
+  /* موقوفٌ منذ ١٥٠$ (٣ ديسمبر ٢٠٢٦) — ويُفتح هنا ليُحرس ما يقع لمن حجز اثنين قبله */
+  beforeAll(() => setPairOpenForTests(true))
+  afterAll(() => setPairOpenForTests(null))
   const REG = `/api/v1/public/private-courses/${AI_JOBS_SLUG}/registrations`
   const pairReg = (lead: string, friend: Record<string, unknown>, over: Record<string, unknown> = {}) => {
     ip += 1
@@ -1024,6 +1039,8 @@ describe('⑬ تسجيل الدورة', () => {
 /* ═══ ⑭ إبلاغ Meta بالشراء حين يتأكد الحجز (٢١ نوفمبر ٢٠٢٦) ═══
    «نفّذ ٤»: حين يؤكَّد حجزٌ يُرسل الخادمُ إلى Meta حدثَ Purchase — مجزّأَ البريد والرقم، مرّةً واحدة، ولا يُسقط التأكيد. */
 describe('⑭ إبلاغ Meta بالشراء', () => {
+  beforeAll(() => setPairOpenForTests(true))
+  afterAll(() => setPairOpenForTests(null))
   const TOKEN = 'EAAtestTokenForPrivateCourseConversionsApi1234567890'
   type SentEvent = { event_name: string; action_source: string; event_id: string; user_data: Record<string, string[] | string>; custom_data: Record<string, unknown> }
   const calls: { url: string; body: { data: SentEvent[]; access_token: string; test_event_code?: string } }[] = []
@@ -1145,6 +1162,8 @@ describe('⑭ إبلاغ Meta بالشراء', () => {
    «نفّذ ١ و٢»: البكسلُ في المتصفّح يُحجب عند نحو ثلث الزوّار، فيرسل الخادمُ الحجزَ نفسَه بمعرّفٍ يرسله المتصفّحُ معه،
    فيعدّهما Meta حجزا واحدا. ولا ينتظره الحاجز، وما سقط تلحقه وظيفةُ العامل — بلا أثرٍ في سجلّ الأكاديميّة. */
 describe('⑯ إبلاغ Meta بالحجز من الخادم', () => {
+  beforeAll(() => setPairOpenForTests(true))
+  afterAll(() => setPairOpenForTests(null))
   const TOKEN = 'EAAtestTokenForPrivateCourseConversionsApi1234567890'
   type SentEvent = { event_name: string; event_id: string; event_time: number; user_data: Record<string, string[] | string>; custom_data: Record<string, unknown> }
   const events: SentEvent[] = []
@@ -1294,7 +1313,7 @@ describe('⑰ لست جاهزا الآن — البرومبت والتذكير',
   /* Gmail مضبوط — فلا يتعلّق هذا الجزءُ بما قبله */
   beforeAll(async () => { await asOwner('PUT', '/api/v1/private/mail', { appPassword: 'abcd efgh ijkl mnop' }) })
 
-  it('⚠️ الطلب يرسل البرومبت كاملا ورابط إيقاف — ولا عدد مقاعد ولا خصم ولا بلاك فرايدي', async () => {
+  it('⚠️ الطلب يرسل البرومبت كاملا ورابط إيقاف — ولا عدد مقاعد ولا نسبة خصم ولا بلاك فرايدي، والخصم سطر واتساب وحده', async () => {
     expect((await ask({ email: 'not-an-email' })).statusCode).toBe(422)
     expect((await ask({ email: 'bot@test.local', website: 'http://spam' })).statusCode, 'حقل الفخ').toBe(400)
     const res = await ask({ email: 'Ready-Later@Test.local', source: 'Instagram · story' })
@@ -1311,9 +1330,10 @@ describe('⑰ لست جاهزا الآن — البرومبت والتذكير',
     expect(mail.unsubscribeUrl).toMatch(new RegExp(`/api/v1/public/private-courses/${AI_JOBS_SLUG}/remind-me/stop/${row.unsubToken}$`))
     expect(mail.html).toContain(mail.unsubscribeUrl!)
     expect(mail.html).toContain('/ai-jobs?src=remind#register')
-    /* النصُّ المرئيّ — لا وسومُ HTML («width:100%» ليس خصما) */
+    /* النصُّ المرئيّ — لا وسومُ HTML («width:100%» ليس خصما). والخصمُ يُطلب على واتساب بسطره وحدَه (٣ ديسمبر ٢٠٢٦) */
     for (const body of [mail.html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' '), mail.text]) {
-      expect(body).not.toMatch(/متوفر\s*\d|آخر مقعدين|\d+\s*مقاعد|خصم|\d+%|black\s*friday|بلاك/i)
+      expect(body).toContain(DISCOUNT_LINE)
+      expect(body.split(DISCOUNT_LINE).join(' ')).not.toMatch(/متوفر\s*\d|آخر مقعدين|\d+\s*مقاعد|خصم|\d+%|black\s*friday|بلاك/i)
       expect(body).not.toMatch(/وجيز|wajeez/i)
     }
 
@@ -1392,5 +1412,49 @@ describe('⑰ لست جاهزا الآن — البرومبت والتذكير',
     expect(signups.stopped).toBeGreaterThanOrEqual(1)
     const other = await app.inject({ method: 'GET', url: `/api/v1/private/courses/${AI_JOBS_SLUG}`, cookies: { wajeez_session: otherAdminToken } })
     expect(other.statusCode).toBe(404)
+  })
+})
+
+/* ═══ ⑱ 150$ — ومن حجز قبله يبقى على سعره (٣ ديسمبر ٢٠٢٦) ═══
+   قرارُ صاحب المنصّة: «اجعل السعر ١٥٠ دولار». ومن حجز قبله وُعد بـ١٤ دينارا: فلا يطالبه رابطُ الدفع ولا بريدُ التذكير بـ١٠٦. */
+describe('⑱ 150$ ومن حجز قبله يبقى على سعره', () => {
+  it('⚠️ ما يحوّل: 14 دينارا لمن حجز قبل 3 ديسمبر و106 لمن حجز بعده — في الحساب وفي رابط الدفع', async () => {
+    expect(amountJodOf({ pairRole: null, createdAt: new Date('2026-11-27T10:00:00.000Z') })).toBe(14)
+    expect(amountJodOf({ pairRole: null, createdAt: new Date('2026-12-04T10:00:00.000Z') })).toBe(AI_JOBS.priceJod)
+    expect(amountJodOf({ pairRole: 'lead', createdAt: new Date('2026-12-04T10:00:00.000Z') })).toBe(AI_JOBS.pair.priceJod)
+    expect(amountJodOf({ pairRole: 'friend', createdAt: new Date('2026-11-27T10:00:00.000Z') })).toBe(0)
+
+    ip += 1
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/registrations`,
+      remoteAddress: `10.79.0.${ip}`,
+      payload: { fullName: 'رامي سالم', email: 'old-price@test.local', phoneCountry: 'JO', phone: '0795554433', sectionKey: 'morning' },
+    })
+    expect(res.statusCode, res.body).toBe(201)
+    expect(res.json().amountJod, 'حجز اليوم بالسعر الجديد').toBe(AI_JOBS.priceJod)
+    const payToken = res.json().payToken as string
+    await prisma.privateRegistration.update({ where: { payToken }, data: { createdAt: new Date('2026-11-27T10:00:00.000Z') } })
+    const pay = await app.inject({ method: 'GET', url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/pay/${payToken}` })
+    expect(pay.statusCode, pay.body).toBe(200)
+    expect(pay.json().amountJod, 'من حجز قبل القرار').toBe(14)
+  })
+
+  it('⚠️ «سجّل مع صديق» موقوف: طلب مكتوب باليد بصديق يرد ولا يحجز لأحد', async () => {
+    expect(AI_JOBS.pairOpen).toBe(false)
+    const before = await prisma.privateRegistration.count()
+    ip += 1
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/public/private-courses/${AI_JOBS_SLUG}/registrations`,
+      remoteAddress: `10.79.1.${ip}`,
+      payload: {
+        fullName: 'باسل عمر', email: 'pair-closed@test.local', phoneCountry: 'JO', phone: '0795554434', sectionKey: 'morning',
+        friend: { fullName: 'زيد عمر', email: 'pair-closed-friend@test.local', phoneCountry: 'JO', phone: '0795554435' },
+      },
+    })
+    expect(res.statusCode, res.body).toBe(409)
+    expect(res.json().error.code).toBe('pair_closed')
+    expect(await prisma.privateRegistration.count(), 'حجز لأحدهما').toBe(before)
   })
 })

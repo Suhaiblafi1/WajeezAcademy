@@ -12,7 +12,7 @@
    ولا رأسَ للموقع ولا ذيلَ له هنا: الصفحةُ دورتُه هو، لا صفحةٌ من صفحات الأكاديميّة. */
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { AI_JOBS, AI_JOBS_SEO } from '@/application/private-course/ai-jobs'
+import { AI_JOBS, AI_JOBS_SEO, DISCOUNT_LINE, DISCOUNT_MESSAGE } from '@/application/private-course/ai-jobs'
 import { whatsappLink } from '@/application/private-course/phone'
 import { rememberSource } from '@/application/private-course/source'
 import { BONUS, DOORS, FACTS, FEATURES, GUARANTEE, NOT_FOR, PAINS, RESULTS, SKILLS, STEPS, TIPS, WHO, faqsFor } from './content'
@@ -26,6 +26,17 @@ const PHOTO = '/campaigns/ai-jobs/suhaib.jpg'
 const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&family=Marhey:wght@600;700&display=swap'
 
 /* ── قطعٌ صغيرة ── */
+
+/** «تستحق خصما؟ راسلني على واتساب» قرب كلّ سعر — قرارُ صاحب المنصّة (٣ ديسمبر ٢٠٢٦): «امنحهم فرصة التواصل معي لمعرفة
+    أحقّيّة الخصومات». ويُبلغ Meta بـ`Contact` فيبحث الإعلانُ عمّن يراسل */
+function Discount({ dark = false }: { dark?: boolean }) {
+  return (
+    <a className={`aij-discount${dark ? ' dark' : ''}`} href={whatsappLink(AI_JOBS.whatsapp, DISCOUNT_MESSAGE)} target="_blank" rel="noopener noreferrer"
+      onClick={() => trackPixel('Contact', { content_name: 'discount' })}>
+      {DISCOUNT_LINE}
+    </a>
+  )
+}
 
 function Cta({ label = 'سجّل الآن', yellow = false, large = false }: { label?: ReactNode; yellow?: boolean; large?: boolean }) {
   return (
@@ -169,7 +180,7 @@ export default function AiJobs() {
         <div className="aij-wrap aij-bar-in">
           <div className="aij-bar-tag">
             {/* السعرُ كما هو بلا «خصم» — قرارُ صاحب المنصّة (٢٣ نوفمبر ٢٠٢٦): «yes remove the discount» */}
-            <span className="aij-bar-price"><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> فقط</span>
+            <span className="aij-bar-price"><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi></span>
           </div>
           {/* بلا عدّاد مقاعد — قرارُ صاحب المنصّة (٢٩ نوفمبر ٢٠٢٦): «Delete the counting» */}
           <div className="aij-bar-mid">
@@ -197,6 +208,7 @@ export default function AiJobs() {
                 <div className="aij-fact"><small>الطريقة</small><b>مباشر على Zoom</b></div>
                 <div className="aij-fact"><small>السعر</small><b><bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> ({AI_JOBS.priceJod} دينار)</b></div>
               </div>
+              <p><Discount /></p>
               <div className="aij-row">
                 <Cta large label={<>احجز مقعدك بـ <bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi></>} />
                 <a className="aij-ghost" href="#details">تفاصيل الدورة</a>
@@ -221,8 +233,9 @@ export default function AiJobs() {
               {/* السعرُ وحدَه بلا ١٠٠$ مشطوبة — قرارُ صاحب المنصّة (٢٣ نوفمبر ٢٠٢٦): «take out from the landing page the 100 price» */}
               <div className="aij-price" aria-label={`السعر ${AI_JOBS.priceUsd} دولار`}>
                 <b>{AI_JOBS.priceUsd}$</b>
-                <span>= {AI_JOBS.priceJod} دينار فقط</span>
+                <span>= {AI_JOBS.priceJod} دينار</span>
               </div>
+              <p className="aij-card-discount"><Discount /></p>
             </div>
           </div>
         </div>
@@ -406,7 +419,8 @@ export default function AiJobs() {
             <div className="aij-box aij-detail"><small>المستوى</small><b>من الصفر، دون خبرة</b></div>
             <div className="aij-box aij-detail">
               <small>رسوم الدورة · المقاعد محدودة</small>
-              <b><span dir="ltr">{AI_JOBS.priceUsd}$</span> <span style={{ fontSize: 16, fontWeight: 500 }}>({AI_JOBS.priceJod} دينار فقط)</span></b>
+              <b><span dir="ltr">{AI_JOBS.priceUsd}$</span> <span style={{ fontSize: 16, fontWeight: 500 }}>({AI_JOBS.priceJod} دينار)</span></b>
+              <Discount />
             </div>
             <div className="aij-box aij-detail green wide"><small>بعد الدورة</small><b>أسبوع متابعة مجانية على واتساب</b></div>
           </div>
@@ -421,7 +435,7 @@ export default function AiJobs() {
             <h2>احجز مقعدك مبكرا</h2>
             <div className="aij-now-row">
               <span className="now">{AI_JOBS.priceUsd}$</span>
-              <span className="per">فقط<br />= {AI_JOBS.priceJod} دينار</span>
+              <span className="per">= {AI_JOBS.priceJod} دينار</span>
             </div>
             <p className="aij-hand">التسجيل مفتوح حتى نفاد المقاعد</p>
             <div className="aij-guarantee dark">
@@ -437,12 +451,12 @@ export default function AiJobs() {
               </div>
               <ol className="aij-howto">
                 <li>احجز مقعدك: اسمك ورقمك وبريدك</li>
-                <li><span>حوّل {AI_JOBS.priceJod} دينار عبر CliQ إلى <b dir="ltr">{AI_JOBS.cliqAlias}</b> وارفع صورة الحوالة — الآن أو لاحقا</span></li>
+                <li><span>حوّل {AI_JOBS.priceJod} دينار، أو ما نتفق عليه إن طلبت خصما، عبر CliQ إلى <b dir="ltr">{AI_JOBS.cliqAlias}</b> وارفع صورة الحوالة — الآن أو لاحقا</span></li>
                 <li>نراجع الحوالة ويصلك التأكيد ورابط Zoom على بريدك</li>
               </ol>
             </div>
-            {/* شخصان بسعر — قرارُ صاحب المنصّة (اقتراحُ «٧»، ٢١ نوفمبر ٢٠٢٦) */}
-            <p className="aij-pair-note">سجّل مع صديق: <b>{AI_JOBS.pair.priceJod} دينار للاثنين</b> بدل {AI_JOBS.priceJod * 2} — تختاره في النموذج.</p>
+            {/* «سجّل مع صديق» أُوقف مع السعر الجديد، وحلّ محلَّه طلبُ الخصم على واتساب (٣ ديسمبر ٢٠٢٦) */}
+            <p className="aij-pair-note"><Discount /></p>
             {card && (
               <p className="aij-card-note">من خارج الأردن؟ <b>ادفع <bdi dir="ltr">{AI_JOBS.priceUsd}$</bdi> بالبطاقة</b> بعد الحجز — تختارها في خطوة الدفع.</p>
             )}
