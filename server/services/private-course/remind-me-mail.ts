@@ -6,7 +6,7 @@
      «Delete the counting» (٢٩ نوفمبر ٢٠٢٦) و«yes remove the discount» (٢٣ نوفمبر ٢٠٢٦).
    وفي كلٍّ رابطُ «أوقف التذكير» بلا دخول. ومن Gmail صاحب الدورة، بلا شعار وجيز، بألوان بريد التأكيد (`confirmation-mail.ts`). */
 
-import { AI_JOBS, type PrivateSection } from '../../../src/application/private-course/ai-jobs'
+import { AI_JOBS, DISCOUNT_LINE, type PrivateSection } from '../../../src/application/private-course/ai-jobs'
 import { JOB_CHECK_PROMPT, JOB_CHECK_PROMPT_STEPS, JOB_CHECK_PROMPT_TITLE } from '../../../src/application/private-course/job-check-prompt'
 import { whatsappLink } from '../../../src/application/private-course/phone'
 import { button, C, esc, FONT } from './confirmation-mail'
@@ -40,7 +40,8 @@ function intro(i: RemindMeInput): string {
 }
 
 const COURSE_LINE = `في الدورة نبني معا مساعدا بـClaude يبحث عن الوظائف، ويفصّل سيرتك لكل وظيفة، ويعبّي الطلبات عنك. ${AI_JOBS.hours} ساعات تطبيق عملي، وأسبوع متابعة على واتساب بعدها.`
-const PRICE_LINE = `الرسوم ${AI_JOBS.priceUsd}$ (${AI_JOBS.priceJod} دينار). والتسجيل حتى نفاد المقاعد.`
+/* والخصمُ يُطلب على واتساب — قرارُ صاحب المنصّة (٣ ديسمبر ٢٠٢٦) */
+const PRICE_LINE = `الرسوم ${AI_JOBS.priceUsd}$ (${AI_JOBS.priceJod} دينار). ${DISCOUNT_LINE}. والتسجيل حتى نفاد المقاعد.`
 const RECORDING_LINE = 'لا تستطيع الحضور؟ احجز، ويصلك تسجيل الدورة على بريدك بعدها.'
 const STOP_LINE = 'لا تريد التذكير؟'
 

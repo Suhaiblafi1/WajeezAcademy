@@ -25,7 +25,7 @@ import type { Prisma, PrismaClient, PrivateRegistration } from '@prisma/client'
 import { AuthError } from '../auth.service'
 import { publicSiteUrl } from '../site-url'
 import { liveMailAllowed } from '../../../src/application/notifications/mail-gate'
-import { AI_JOBS, AI_JOBS_SLUG, META_PIXEL_ID } from '../../../src/application/private-course/ai-jobs'
+import { AI_JOBS, AI_JOBS_SLUG, META_PIXEL_ID, singlePriceAt } from '../../../src/application/private-course/ai-jobs'
 import { openSecret, sealSecret } from './mailer'
 
 const PROVIDER = 'private_meta'
@@ -119,7 +119,7 @@ export function purchaseEvent(r: PrivateRegistration, now: Date) {
   return metaEvent(r, 'Purchase', at, `ai-jobs-purchase-${r.id}`)
 }
 
-/** حدثُ الحجز — بقيمة ما سيُدفع: ٢٠، أو ٢٨ للاثنين. ووقتُه وقتُ الحجز */
+/** حدثُ الحجز — بقيمة السعر المعلن يومَ الحجز: ١٥٠، أو ٢٠ لمن حجز قبله، أو ٢٨ للاثنين. ووقتُه وقتُ الحجز */
 export function leadEvent(r: PrivateRegistration, at: Date) {
   return metaEvent(r, 'Lead', at, leadEventId(r.id))
 }
@@ -149,7 +149,7 @@ function metaEvent(r: PrivateRegistration, name: 'Purchase' | 'Lead', at: Date, 
     },
     custom_data: {
       currency: 'USD',
-      value: pair ? AI_JOBS.pair.priceUsd : AI_JOBS.priceUsd,
+      value: pair ? AI_JOBS.pair.priceUsd : singlePriceAt(r.createdAt).usd,
       content_name: AI_JOBS.title,
       content_type: 'product',
       num_items: pair ? 2 : 1,

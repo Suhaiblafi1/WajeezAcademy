@@ -20,7 +20,7 @@ import { AuthError } from '../auth.service'
 import { deleteObject, getObject, putObject } from '../object-store'
 import { newStorageKey, sniffDocumentMime } from '../storage.service'
 import {
-  AI_JOBS, AI_JOBS_SLUG, COURSE_FILE_MAX_BYTES, PROOF_MAX_BYTES, aiJobsSection, type PrivateSection,
+  AI_JOBS, AI_JOBS_SLUG, COURSE_FILE_MAX_BYTES, PROOF_MAX_BYTES, aiJobsSection, singlePriceAt, type PrivateSection,
 } from '../../../src/application/private-course/ai-jobs'
 import { normalizePhone } from '../../../src/application/private-course/phone'
 import { fmtDateTime } from '../../../src/application/text/format-ar'
@@ -122,6 +122,16 @@ export function setCardPaymentsForTests(on: boolean | null): void {
   cardPayments = on ?? CARD_PAYMENTS
 }
 
+/* ═══ «سجّل مع صديق» موقوفٌ مع السعر الجديد (٣ ديسمبر ٢٠٢٦) ═══
+   أُخفيت خانتُه من النموذج (`AI_JOBS.pairOpen`)، ويُردّ هنا من يرسله بطلبٍ مكتوبٍ باليد — وإلّا حجز اثنين بـ٢٠ دينارا
+   والواحدُ بـ١٠٦. والأزواجُ السابقةُ تبقى بسعرها، ومن عدّل حجزه منهم بلا صديقٍ بقي زوجُه كما هو. */
+let pairOpen: boolean = AI_JOBS.pairOpen
+
+/** للاختبار وحدَه: يفتح «سجّل مع صديق» ليُحرس طريقُ الأزواج كما كان — و`null` يعيد ما في الإنتاج */
+export function setPairOpenForTests(on: boolean | null): void {
+  pairOpen = on ?? AI_JOBS.pairOpen
+}
+
 /** البطاقةُ معروضةٌ للحاجز؟ — المفتاحُ ورابطُها معا */
 export function cardOn(course: Pick<PrivateCourse, 'cardUrl'>): boolean {
   return cardPayments && Boolean(course.cardUrl)
@@ -189,9 +199,11 @@ export interface FriendInput {
    فيُحجز لهما في الشعبة نفسِها، و`pairId` معرّفُ الحاجز في الصفّين: `lead` له يدفع ٢٠ دينارا عنهما، و`friend` لصديقه لا
    يدفع. وما يفعله صاحبُ الدورة بأحدهما يقع على الآخر: التأكيدُ وبريدُه لكلٍّ منهما، والرفضُ، والإعادةُ، ونقلُ الشعبة. */
 
-/** ما يُحوَّل عن هذا الحجز — ومن دُفع عنه لا شيءَ عليه */
-export function amountJodOf(r: Pick<PrivateRegistration, 'pairRole'>): number {
-  return r.pairRole === 'lead' ? AI_JOBS.pair.priceJod : r.pairRole === 'friend' ? 0 : AI_JOBS.priceJod
+/** ما يُحوَّل عن هذا الحجز — ومن دُفع عنه لا شيءَ عليه، ومن حجز قبل ١٥٠$ يبقى على سعره (٣ ديسمبر ٢٠٢٦) */
+export function amountJodOf(r: Pick<PrivateRegistration, 'pairRole' | 'createdAt'>): number {
+  if (r.pairRole === 'lead') return AI_JOBS.pair.priceJod
+  if (r.pairRole === 'friend') return 0
+  return singlePriceAt(r.createdAt).jod
 }
 
 /** شريكُه في السعر — من دفع عنه، أو من دفع هو عنه */
@@ -288,6 +300,9 @@ export async function registerPublic(prisma: PrismaClient, slug: string, input: 
   const existing = await prisma.privateRegistration.findUnique({ where: { courseSlug_email: { courseSlug: slug, email } } })
   if (existing?.status === 'confirmed') {
     throw new AuthError('already_confirmed', 'تسجيلك مؤكد من قبل — تفقد بريدك، وإن لم تجد الرسالة راسلنا على واتساب', 409)
+  }
+  if (input.friend && !pairOpen) {
+    throw new AuthError('pair_closed', 'التسجيل لشخصين متوقف الآن — سجّل كل شخص وحده', 409)
   }
   if (input.friend && existing?.pairRole === 'friend') {
     throw new AuthError('already_friend', 'سجلك صديق من قبل ويدفع عنكما — راسلنا على واتساب', 409)

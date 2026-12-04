@@ -19,7 +19,7 @@
 import type { PrismaClient, PrivateRegistration } from '@prisma/client'
 import { AuthError } from '../auth.service'
 import { verifyPaymentWebhook } from '../payments/provider'
-import { AI_JOBS, AI_JOBS_SLUG } from '../../../src/application/private-course/ai-jobs'
+import { AI_JOBS_SLUG, singlePriceAt } from '../../../src/application/private-course/ai-jobs'
 import { confirmRegistration } from './registration.service'
 import { noteStripeEvent, rememberUnmatched, stripeSecret } from './stripe-config'
 
@@ -40,11 +40,12 @@ export type StripeAction = 'ignored' | 'unpaid' | 'unmatched' | 'duplicate' | 's
 
 const REF_SHAPE = /^[0-9A-F]{8}$/i
 
-/** المبلغُ سعرُ الدورة؟ — بالدولار نقارنه، وبعملةٍ أخرى لا نملك سعرا نقارنه به فيُقبل */
-export function amountCovers(amount: number | null | undefined, currency: string | null | undefined): boolean {
+/** المبلغُ سعرُ الدورة يومَ الحجز؟ — ١٥٠$، و٢٠ لمن حجز قبله (`singlePriceAt`، ٣ ديسمبر ٢٠٢٦). بالدولار نقارنه،
+    وبعملةٍ أخرى لا نملك سعرا نقارنه به فيُقبل */
+export function amountCovers(amount: number | null | undefined, currency: string | null | undefined, bookedAt: Date): boolean {
   if (amount == null) return false
   if ((currency ?? '').toLowerCase() !== 'usd') return amount > 0
-  return amount >= AI_JOBS.priceUsd * 100
+  return amount >= singlePriceAt(bookedAt).usd * 100
 }
 
 async function byReference(prisma: PrismaClient, slug: string, ref: string): Promise<PrivateRegistration | null> {
@@ -87,9 +88,11 @@ export async function handleStripeWebhook(
 
   const ref = s.client_reference_id && REF_SHAPE.test(s.client_reference_id) ? s.client_reference_id.toUpperCase() : null
   const email = emailOf(s)
-  const covers = amountCovers(s.amount_total, s.currency)
-  const r = (ref ? await byReference(prisma, slug, ref) : null)
-    ?? (email && covers ? await prisma.privateRegistration.findUnique({ where: { courseSlug_email: { courseSlug: slug, email } } }) : null)
+  const byRef = ref ? await byReference(prisma, slug, ref) : null
+  const byMail = !byRef && email
+    ? await prisma.privateRegistration.findUnique({ where: { courseSlug_email: { courseSlug: slug, email } } })
+    : null
+  const r = byRef ?? (byMail && amountCovers(s.amount_total, s.currency, byMail.createdAt) ? byMail : null)
   const unmatched = {
     at: now.toISOString(), sessionId: s.id, email, reference: ref,
     amount: s.amount_total ?? null, currency: s.currency?.toUpperCase() ?? null,
@@ -117,7 +120,7 @@ export async function handleStripeWebhook(
     return { received: true, action: 'second', reference }
   }
   if (r.status === 'confirmed') return { received: true, action: 'already_confirmed', reference }
-  if (!covers) return { received: true, action: 'held', reference }
+  if (!amountCovers(s.amount_total, s.currency, r.createdAt)) return { received: true, action: 'held', reference }
   await confirmRegistration(prisma, r.id, { sendMail: true })
   return { received: true, action: 'confirmed', reference }
 }
