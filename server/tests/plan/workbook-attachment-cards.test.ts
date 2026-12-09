@@ -9,7 +9,7 @@
    ٢) **المرفق** (`task_attachment`): يُعرف بعنوانه، ويُكتب عنوانُه أو ملفُّه مكانَ ما كان — والملفُّ رُفع لهذه
       الشعبة من باب الكرّاسة المصحّحة، وإلّا رُدّ. */
 
-import { beforeAll, describe, expect as vexpect, it } from 'vitest'
+import { beforeAll, describe, expect as vexpect, it, vi, afterAll } from 'vitest'
 import { plainExpect } from '../helpers/plain-expect'
 /* يُقارَن بلا تشكيلٍ إعرابيّ — العلّةُ في `helpers/plain-expect.ts` */
 const expect = plainExpect(vexpect)
@@ -83,7 +83,16 @@ const idOf = async (planId: string, kind: string) => (await prisma.planEditSugge
 const accept = (id: string) => call('POST', `/api/trainer/plan-edits/${id}/accept`, 'a', {})
 const views = async (cohortId: string) => (await call('GET', `/api/admin/cohorts/${cohortId}/plan-edits`, 'admin')).json() as View[]
 
+/* ═══ «اليوم» مثبَّتٌ قبل مواعيد هذا الملفّ (٩ ديسمبر ٢٠٢٦) ═══
+   مواعيدُه ثابتةٌ في ديسمبر ٢٠٢٦ ويناير ٢٠٢٧، والخادمُ يرفض بدءا مضى («تاريخ البدء مضى»). فلمّا تجاوزها التقويمُ سقط
+   الملفُّ وحدَه بلا أن يتغيّر شيءٌ فيما يحرسه. فيُثبَّت الوقتُ (التاريخُ وحدَه، لا المؤقّتات) على صباحٍ قبلها، كما في
+   `server/tests/trainer/intake-closed.test.ts`. */
+const FROZEN_NOW = new Date('2026-11-20T09:00:00Z')
+afterAll(() => { vi.useRealTimers() })
+
 beforeAll(async () => {
+  /* والساعةُ تمضي من ذلك الصباح — فما يُكتب تباعا يبقى مرتّبا بوقته */
+  vi.useFakeTimers({ toFake: ['Date'], now: FROZEN_NOW, shouldAdvanceTime: true })
   await setupTestDb()
   prisma = await testPrisma()
   auth = new AuthService(prisma)
