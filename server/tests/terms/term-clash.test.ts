@@ -8,7 +8,7 @@
    ٤) **وقبولُه يُكتب في خطّته المعتمدة** — فلا يبقى تعارض. */
 
 import { randomUUID } from 'node:crypto'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi, afterAll } from 'vitest'
 import type { PrismaClient } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import { setupTestDb, testPrisma } from '../helpers/db'
@@ -87,7 +87,16 @@ const view = async (hold: string[] = []) => {
 let x: { cohortId: string; planId: string }
 let y: { cohortId: string; planId: string }
 
+/* ═══ «اليوم» مثبَّتٌ قبل مواعيد هذا الملفّ (٩ ديسمبر ٢٠٢٦) ═══
+   مواعيدُه ثابتةٌ في ديسمبر ٢٠٢٦ ويناير ٢٠٢٧، والخادمُ يرفض بدءا مضى («تاريخ البدء مضى»). فلمّا تجاوزها التقويمُ سقط
+   الملفُّ وحدَه بلا أن يتغيّر شيءٌ فيما يحرسه. فيُثبَّت الوقتُ (التاريخُ وحدَه، لا المؤقّتات) على صباحٍ قبلها، كما في
+   `server/tests/trainer/intake-closed.test.ts`. */
+const FROZEN_NOW = new Date('2026-11-20T09:00:00Z')
+afterAll(() => { vi.useRealTimers() })
+
 beforeAll(async () => {
+  /* والساعةُ تمضي من ذلك الصباح — فما يُكتب تباعا يبقى مرتّبا بوقته */
+  vi.useFakeTimers({ toFake: ['Date'], now: FROZEN_NOW, shouldAdvanceTime: true })
   await setupTestDb()
   prisma = await testPrisma()
   auth = new AuthService(prisma)

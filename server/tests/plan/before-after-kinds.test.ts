@@ -9,7 +9,7 @@
    ٤) **عنوانُ اللقاء وملاحظتُه** (`session_change`) — ويُكتب الأثر.
    ٥) **والرفضُ لا يمسّ شيئا**، وبندان على موضعٍ واحدٍ لا يُرفعان معا. */
 
-import { beforeAll, describe, expect as vexpect, it } from 'vitest'
+import { beforeAll, describe, expect as vexpect, it, vi, afterAll } from 'vitest'
 import { plainExpect } from '../helpers/plain-expect'
 const expect = plainExpect(vexpect)
 import type { PrismaClient } from '@prisma/client'
@@ -71,7 +71,16 @@ const approveAll = async (planId: string) =>
 const idOf = async (planId: string, kind: string) => (await prisma.planEditSuggestion.findFirstOrThrow({ where: { planId, kind } })).id
 const accept = (id: string) => call('POST', `/api/trainer/plan-edits/${id}/accept`, 'a', {})
 
+/* ═══ «اليوم» مثبَّتٌ قبل مواعيد هذا الملفّ (٩ ديسمبر ٢٠٢٦) ═══
+   مواعيدُه ثابتةٌ في ديسمبر ٢٠٢٦ ويناير ٢٠٢٧، والخادمُ يرفض بدءا مضى («تاريخ البدء مضى»). فلمّا تجاوزها التقويمُ سقط
+   الملفُّ وحدَه بلا أن يتغيّر شيءٌ فيما يحرسه. فيُثبَّت الوقتُ (التاريخُ وحدَه، لا المؤقّتات) على صباحٍ قبلها، كما في
+   `server/tests/trainer/intake-closed.test.ts`. */
+const FROZEN_NOW = new Date('2026-11-20T09:00:00Z')
+afterAll(() => { vi.useRealTimers() })
+
 beforeAll(async () => {
+  /* والساعةُ تمضي من ذلك الصباح — فما يُكتب تباعا يبقى مرتّبا بوقته */
+  vi.useFakeTimers({ toFake: ['Date'], now: FROZEN_NOW, shouldAdvanceTime: true })
   await setupTestDb()
   prisma = await testPrisma()
   auth = new AuthService(prisma)
