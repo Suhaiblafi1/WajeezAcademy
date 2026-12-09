@@ -47,6 +47,7 @@ let auth: AuthService
 let apps: TrainerApplicationService
 let reviewerId = ''
 let outsiderId = ''
+let ownerId = ''
 let lateApp = { id: '', reference: '', userId: '', email: '' }
 
 const base = {
@@ -121,6 +122,11 @@ beforeAll(async () => {
   outsiderId = outsider.userId
   await auth.setRoles(outsiderId, ['support'])
 
+  /* وصاحبُ المنصّة لا يصله (٩ ديسمبر ٢٠٢٦: «أوقف كلَّ التذكيرات التي تصلني من الموقع») */
+  const owner = await auth.register('digest-owner@test.local', 'Admin#12345', 'صاحبُ المنصّة')
+  ownerId = owner.userId
+  await auth.setRoles(ownerId, ['super_admin'])
+
   lateApp = await applicantCompletedDaysAgo('digest-late@test.local', 'هالةُ المدرّبة', 6)
 }, 240_000)
 
@@ -139,6 +145,7 @@ describe('ملخّصُ من لم يحجز', () => {
 
     /* ومن لا يراجع الطلبات لا يصله: الدعمُ يقرأ تذاكرَه لا طابورَ المدرّبين */
     expect(await digestsOf(outsiderId), 'وصل الملخّصُ من لا يعمل فيه').toEqual([])
+    expect(await digestsOf(ownerId), 'وصل الملخّصُ صاحبَ المنصّة وقد أوقف تذكيراته').toEqual([])
     await applicantUntouched()
   })
 

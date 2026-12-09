@@ -1236,8 +1236,9 @@ export async function syncCalendlyInterviews(prisma: PrismaClient, now = new Dat
    بلا أن يُحمِّر شيئا — فالمقابلةُ القائمةُ والعتبةُ يُقاسان في الوحدة
    وحدَها، وهناك يُنقَضان. */
 
-/** أدوارُ من يقرأ طابورَ الطلبات — وهي أدوارُ بريد «وصل طلبٌ جديد» نفسُها */
-const DIGEST_ROLES = ['super_admin', 'academic_manager', 'operations_manager']
+/** أدوارُ من يقرأ طابورَ الطلبات — بلا `super_admin`: قرارُ صاحب المنصّة (٩ ديسمبر ٢٠٢٦): «أوقف كلَّ التذكيرات التي
+    تصلني من الموقع»، وهذا الملخّصُ وحدَه تذكيرٌ يصل الإدارةَ ببريد. والمتأخّرون يبقون في «الطلبات» يراهم متى فتحها */
+const DIGEST_ROLES = ['academic_manager', 'operations_manager']
 
 /** مفتاحُ القالب — وهو أثرُ «خرج ملخّصُ اليوم» أيضا */
 const DIGEST_KEY = 'admin.trainer_unbooked'
