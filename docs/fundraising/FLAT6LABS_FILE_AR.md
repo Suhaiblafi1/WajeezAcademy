@@ -58,7 +58,27 @@
 >
 > يسعدنا لقاءٌ قصير. مع الشكر، صهيب، الرئيس التنفيذي، وجيز، +962797708080
 
-(نسخةٌ إنجليزيّة تُكتب عند الاعتماد. لا أرقامَ في الرسالة قبل التوثيق.)
+**النسخة الإنجليزيّة (مسوّدة، لم تُرسَل):**
+
+> Subject: Next call for the Flat6Labs Amman seed programme?
+>
+> Hello Flat6Labs Jordan team,
+>
+> I am writing from Wajeez, an Arabic-language future-skills training platform (158 courses, 27 learning paths). We work with organisations on employability outcomes and are preparing to apply for seed support.
+>
+> Could you tell us:
+> 1. Is a call for the Amman seed programme planned, and when?
+> 2. Are education and training companies in scope?
+> 3. What are the eligibility criteria and the application steps?
+>
+> We would welcome a short call if that is easier.
+>
+> Thank you,
+> Suhaib
+> CEO, Wajeez
+> +962797708080
+
+لا أرقامَ في الرسالة قبل التوثيق. **عنوانُ البريد غيرُ معروف** (لم يُنشر)، فالإرسالُ يكون عبر نموذجهم العامّ https://flat6labs.com/apply-now/ أو بعد أن تعطيني عنوانا موثوقا.
 
 ## ٧. البدائل وما يقابل Flat6Labs
 
